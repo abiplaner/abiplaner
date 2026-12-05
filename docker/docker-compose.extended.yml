@@ -40,7 +40,7 @@ services:
       - internal
 
   abiplaner_db:
-    image: mariadb:11.4
+    image: mariadb:12.3
     container_name: abiplaner-db
     restart: unless-stopped
     environment:
@@ -48,6 +48,8 @@ services:
       MYSQL_DATABASE: ${DB_DATABASE}
       MYSQL_USER: ${DB_USERNAME}
       MYSQL_PASSWORD: ${DB_PASSWORD}
+      # Bestehende Datenverzeichnisse (z. B. von 11.4) beim Start hochziehen
+      MARIADB_AUTO_UPGRADE: "1"
     volumes:
       - db_data:/var/lib/mysql
     networks:
