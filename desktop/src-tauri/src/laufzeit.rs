@@ -117,8 +117,83 @@ pub fn beenden(app: &AppHandle) {
             if let Some(mut kind) = server.take() {
                 let _ = kind.kill();
                 let _ = kind.wait();
+                // Nur die eigene Nummer austragen – sonst ginge beim Start
+                // (der zuerst beenden() ruft) die Spur eines verwaisten Servers verloren.
+                let _ = fs::remove_file(pid_datei());
             }
         }
+    }
+}
+
+/// Merkt sich die Prozessnummer des laufenden Webservers. Stürzt die App ab
+/// oder wird sie hart beendet (Task-Manager, Aktivitätsanzeige), läuft ihr
+/// FrankenPHP sonst verwaist weiter – beim nächsten Start räumt
+/// `verwaisten_server_beenden` ihn weg.
+fn pid_datei() -> PathBuf {
+    datenordner().join("webserver.pid")
+}
+
+fn verwaisten_server_beenden(laufzeit: &Path) {
+    let Some(pid) = fs::read_to_string(pid_datei()).ok().and_then(|t| t.trim().parse::<u32>().ok()) else {
+        return;
+    };
+    // Nur beenden, wenn hinter der Nummer wirklich unser FrankenPHP steckt –
+    // nach einem Neustart des Rechners kann sie längst ein anderes Programm haben.
+    if ist_unsere_laufzeit(pid, laufzeit) {
+        #[cfg(target_os = "windows")]
+        let _ = kommando(Path::new("taskkill")).args(["/PID", &pid.to_string(), "/T", "/F"]).status();
+        #[cfg(not(target_os = "windows"))]
+        let _ = Command::new("kill").arg(pid.to_string()).status();
+        // Kurz warten, bis Port und Datenbank frei sind.
+        for _ in 0..20 {
+            if !ist_unsere_laufzeit(pid, laufzeit) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+    let _ = fs::remove_file(pid_datei());
+}
+
+#[cfg(not(target_os = "windows"))]
+fn ist_unsere_laufzeit(pid: u32, laufzeit: &Path) -> bool {
+    Command::new("ps")
+        .args(["-p", &pid.to_string(), "-o", "command="])
+        .output()
+        .map(|a| String::from_utf8_lossy(&a.stdout).contains(&*laufzeit.join("frankenphp").to_string_lossy()))
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "windows")]
+fn ist_unsere_laufzeit(pid: u32, _laufzeit: &Path) -> bool {
+    // tasklist liefert keinen Pfad; der Name frankenphp.exe genügt hier.
+    kommando(Path::new("tasklist"))
+        .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+        .output()
+        .map(|a| String::from_utf8_lossy(&a.stdout).to_ascii_lowercase().contains("\"frankenphp.exe\""))
+        .unwrap_or(false)
+}
+
+/// Ordner für den OPcache-Dateicache (siehe desktop/laufzeit/php.ini), je
+/// Programmversion getrennt, damit nach Updates kein Ballast liegen bleibt:
+/// Ordner früherer Versionen werden entfernt. In Entwicklungs-Builds aus.
+fn opcache_ordner(app: &AppHandle, daten: &Path) -> String {
+    if cfg!(debug_assertions) {
+        return String::new();
+    }
+    let basis = daten.join("opcache");
+    let version = app.package_info().version.to_string();
+    if let Ok(eintraege) = fs::read_dir(&basis) {
+        for eintrag in eintraege.flatten() {
+            if eintrag.file_name().to_string_lossy() != version {
+                let _ = fs::remove_dir_all(eintrag.path());
+            }
+        }
+    }
+    let ordner = basis.join(version);
+    match fs::create_dir_all(&ordner) {
+        Ok(()) => ordner.to_string_lossy().to_string(),
+        Err(_) => String::new(), // ohne Cache geht es auch, nur langsamer
     }
 }
 
@@ -201,6 +276,8 @@ fn einzelplatz_starten(app: &AppHandle) -> Result<String, String> {
         return Err(format!("PHP-Laufzeit fehlt: {}", php.display()));
     }
 
+    verwaisten_server_beenden(&laufzeit);
+
     let daten = datenordner();
     for unter in ["storage/app", "storage/logs", "storage/framework/cache", "storage/framework/sessions", "storage/framework/views", "caddy"] {
         fs::create_dir_all(daten.join(unter)).map_err(|f| format!("Datenordner: {f}"))?;
@@ -230,6 +307,7 @@ fn einzelplatz_starten(app: &AppHandle) -> Result<String, String> {
         ("XDG_CONFIG_HOME", pfad(&daten.join("caddy"))),
         ("XDG_DATA_HOME", pfad(&daten.join("caddy"))),
         ("PHPRC", pfad(&laufzeit)),
+        ("ABIPLANER_OPCACHE", opcache_ordner(app, &daten)),
     ];
 
     // 1. Datenbank vorbereiten (sichert vor Updates, migriert, Stammdaten).
@@ -280,6 +358,7 @@ fn einzelplatz_starten(app: &AppHandle) -> Result<String, String> {
         .stderr(protokoll(&daten, "webserver-protokoll.txt")?)
         .spawn()
         .map_err(|f| format!("Webserver nicht gestartet: {f}"))?;
+    let _ = fs::write(pid_datei(), kind.id().to_string());
 
     if let Some(zustand) = app.try_state::<Zustand>() {
         *zustand.server.lock().map_err(|_| "Zustand gesperrt".to_string())? = Some(kind);

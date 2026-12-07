@@ -45,12 +45,14 @@ rsync -a --delete \
     --exclude='/database/*.sqlite*' --exclude='*.sql' --exclude='/*.md' \
     --exclude='/docker-compose*.yml' --exclude=/deploy.sh --exclude=/install.sh \
     --exclude=/backup.sh --exclude=/Makefile --exclude=/phpunit.xml --exclude='/phpstan*' \
+    --exclude=/website \
     "$ROOT/" "$BUILD/app/"
 mkdir -p "$BUILD/app/storage"   # Laravel erwartet den Ordner; benutzt wird LARAVEL_STORAGE_PATH
 
 ( cd "$BUILD/app" \
   && composer install --no-dev --optimize-autoloader --no-interaction --no-scripts --quiet \
   && sh "$ROOT/docker/build-tcpdf-fonts.sh" )
+sh "$DESKTOP/vendor-verschlanken.sh" "$BUILD/app"
 
 schritt "Oberfläche bauen"
 ( cd "$ROOT" && npm run build --silent )
@@ -65,6 +67,9 @@ case "$(uname -s)-$(uname -m)" in
     Linux-aarch64) datei=frankenphp-linux-aarch64 ;;
     *) echo "Nicht unterstützt: $(uname -s)-$(uname -m) (Intel-Macs werden nicht unterstützt)" >&2; exit 1 ;;
 esac
+# Offizielles Binary. Ein eigener Bau nur mit den nötigen Erweiterungen wurde
+# am 07.12.2026 probiert: 176 statt 200 MB – den Großteil machen Caddy/Go und
+# die ICU-Daten (intl) aus. Der Aufwand (30-Min.-Bau je Version) lohnt nicht.
 if [ ! -s "$CACHE/$datei" ]; then
     curl -fsSL -o "$CACHE/$datei.part" \
         "https://github.com/php/frankenphp/releases/download/$FRANKENPHP_VERSION/$datei"
@@ -73,6 +78,9 @@ fi
 cp "$CACHE/$datei" "$BUILD/laufzeit/frankenphp"
 chmod +x "$BUILD/laufzeit/frankenphp"
 cp "$DESKTOP/laufzeit/Caddyfile" "$BUILD/laufzeit/Caddyfile"
+# php.ini ohne die Windows-Zeilen (extension_dir, extension=): die statischen
+# Builds haben alles fest eingebaut. Wichtig ist hier der OPcache-Dateicache.
+grep -vE '^(extension|extension_dir)[[:space:]]*=' "$DESKTOP/laufzeit/php.ini" > "$BUILD/laufzeit/php.ini"
 echo "$FRANKENPHP_VERSION" > "$BUILD/laufzeit/VERSION"
 
 du -sh "$BUILD/app" "$BUILD/laufzeit"

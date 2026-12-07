@@ -10,8 +10,20 @@
 mod aktualisierung;
 mod laufzeit;
 
+use tauri::Manager;
+
 fn main() {
     let app = tauri::Builder::default()
+        // Muss das erste Plugin sein: Ein zweiter Start (Doppelklick, Dock,
+        // Startmenü) startet keinen zweiten PHP-Server auf derselben Datenbank,
+        // sondern holt nur das vorhandene Fenster nach vorn.
+        .plugin(tauri_plugin_single_instance::init(|app, _argumente, _ordner| {
+            if let Some(fenster) = app.get_webview_window("main") {
+                let _ = fenster.unminimize();
+                let _ = fenster.show();
+                let _ = fenster.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(laufzeit::Zustand::default())

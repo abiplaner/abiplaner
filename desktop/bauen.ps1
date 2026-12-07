@@ -77,8 +77,19 @@ foreach ($Weg in 'dev', 'extras', 'phpdbg.exe', 'php8phpdbg.dll', 'php-cgi.exe',
     Remove-Item (Join-Path $Lz $Weg) -Recurse -Force -ErrorAction SilentlyContinue
 }
 Get-ChildItem $Lz -Filter '*.lib' | Remove-Item -Force
+foreach ($Weg in 'php-win.exe', 'pharcommand.phar', 'phar.phar.bat', 'php.ini-development', 'php.ini-production',
+    'news.txt', 'README.md', 'readme-redist-bins.txt', 'snapshot.txt',
+    # nur fuer nicht geladene Erweiterungen: pgsql (libpq), enchant (+ glib)
+    'libpq.dll', 'libenchant2.dll', 'lib', 'glib-2.dll', 'gmodule-2.dll', 'gobject-2.dll') {
+    Remove-Item (Join-Path $Lz $Weg) -Recurse -Force -ErrorAction SilentlyContinue
+}
 
-Copy-Item (Join-Path $Desktop 'laufzeit\php.ini') $Lz
+# Nur die Erweiterungen behalten, die php.ini laedt.
+$Ini = Join-Path $Desktop 'laufzeit\php.ini'
+$Geladen = Select-String -Path $Ini -Pattern '^extension=(\w+)' | ForEach-Object { "php_$($_.Matches[0].Groups[1].Value).dll" }
+Get-ChildItem (Join-Path $Lz 'ext') -Filter '*.dll' | Where-Object { $Geladen -notcontains $_.Name } | Remove-Item -Force
+
+Copy-Item $Ini $Lz
 Copy-Item (Join-Path $Desktop 'laufzeit\Caddyfile') $Lz
 Set-Content -Path (Join-Path $Lz 'VERSION') -Value $FrankenVersion -Encoding Ascii
 
@@ -111,12 +122,28 @@ Write-Host "   Quelle: $(if ($Crt) { $Crt.FullName } else { 'System32' })"
 # Ab hier laeuft PHP aus der Laufzeit (Composer, tcpdf-Schriften).
 $env:PHPRC = $Lz
 $Php = Join-Path $Lz 'php.exe'
-Laufe $Php @('-r', 'exit(extension_loaded("pdo_sqlite") && extension_loaded("openssl") ? 0 : 1);')
+# Alle Erweiterungen, die Code und Pakete brauchen, muessen ohne Warnung laden.
+# (Als Datei: PowerShell 5.1 verstuemmelt Anfuehrungszeichen in -r-Argumenten.)
+$Pruefung = Join-Path $env:TEMP 'abiplaner-erweiterungen.php'
+Set-Content -Path $Pruefung -Encoding Ascii -Value @'
+<?php
+$noetig = ["bcmath","ctype","curl","dom","exif","fileinfo","filter","gd","iconv","intl","mbstring","openssl",
+    "pdo_sqlite","session","simplexml","sodium","sqlite3","tokenizer","xml","xmlreader","xmlwriter","zip","zlib","Zend OPcache"];
+$fehlt = array_values(array_filter($noetig, fn ($e) => ! extension_loaded($e)));
+if ($fehlt) { fwrite(STDERR, "Fehlende PHP-Erweiterungen: " . implode(", ", $fehlt) . "\n"); exit(1); }
+'@
+# PS 5.1 macht aus stderr-Zeilen Fehler; mit 'Stop' braeche es sonst sofort ab.
+$ErrorActionPreference = 'Continue'
+$Ausgabe = & $Php $Pruefung 2>&1 | Out-String
+$Code = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+Remove-Item $Pruefung -Force
+if ($Code -ne 0 -or $Ausgabe -match 'Warning|Unable to load') { throw "PHP-Laufzeit: $Ausgabe" }
 
 # ---------------------------------------------------------------------------
 Schritt 'Anwendung zusammenstellen'
 $OhneOrdner = '.git', '.github', '.gitea', 'desktop', 'docker', 'tests', 'docs', 'node_modules',
-    'vendor', 'storage', 'backups', 'dist', 'public\build', 'public\hot' | ForEach-Object { Join-Path $Root $_ }
+    'vendor', 'storage', 'backups', 'dist', 'public\build', 'public\hot', 'website' | ForEach-Object { Join-Path $Root $_ }
 $OhneDateien = '*.sqlite', '*.sqlite-*', '*.sql', '.env', '.env.*', 'docker-compose*.yml', 'deploy.sh',
     'install.sh', 'backup.sh', 'Makefile', 'phpunit.xml', 'phpstan*'
 & robocopy $Root $App /E /NFL /NDL /NJH /NJS /NP /XD @OhneOrdner /XF @OhneDateien | Out-Null
@@ -164,6 +191,47 @@ if ((Test-Path (Join-Path $FontPkg 'util')) -and -not (Test-Path (Join-Path $Fon
         Where-Object { $_.DirectoryName -ne $FontZiel } |
         ForEach-Object { Copy-Item $_.FullName $FontZiel -Force }
 }
+
+# vendor verschlanken - Gegenstueck zu desktop/vendor-verschlanken.sh (dort
+# die Begruendungen). Weniger Dateien = weniger Arbeit fuer Windows Defender
+# beim ersten Start.
+Schritt 'vendor verschlanken'
+$Vendor = Join-Path $App 'vendor'
+$Vorher = (Get-ChildItem $Vendor -Recurse -File | Measure-Object Length -Sum).Sum
+# 1. tcpdf: nur die PDF-Standardschriften (target\fonts\core) behalten.
+$FontCore = Join-Path $FontZiel 'core'
+if (Test-Path $FontCore) {
+    foreach ($Weg in 'util', 'vendor') {
+        Remove-Item (Join-Path $FontPkg $Weg) -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Get-ChildItem $FontZiel -Directory | Where-Object { $_.Name -ne 'core' } | Remove-Item -Recurse -Force
+    $Behalten = Get-ChildItem $FontCore -File | ForEach-Object { $_.Name }
+    Get-ChildItem $FontZiel -File | Where-Object { $Behalten -notcontains $_.Name } | Remove-Item -Force
+    if (-not (Test-Path (Join-Path $FontZiel 'helvetica.json'))) { throw 'helvetica.json fehlt nach dem Aufraeumen' }
+}
+# 2. Je Paket Tests, Doku, Beispiele. Windows unterscheidet bei Dateinamen
+#    nicht zwischen Gross- und Kleinschreibung: Namen mit -ceq vergleichen,
+#    sonst traefe "test" auch symfony\*\Test\ (Code!).
+$OhneUnter = 'tests', 'test', 'docs', 'doc', 'examples', '.github'
+foreach ($Paket in Get-ChildItem $Vendor -Directory | Get-ChildItem -Directory) {
+    Get-ChildItem $Paket.FullName -Directory -Force |
+        Where-Object { $n = $_.Name; @($OhneUnter | Where-Object { $_ -ceq $n }).Count -gt 0 } |
+        Remove-Item -Recurse -Force
+    Get-ChildItem $Paket.FullName -File -Force |
+        Where-Object { $_.Name -clike '*.md' -or $_.Name -clike 'phpunit.xml*' -or $_.Name -ceq '.gitattributes' -or $_.Name -ceq '.editorconfig' } |
+        Remove-Item -Force
+}
+# 3. Gegenprobe: jede Datei im Klassen-Autoloader muss noch da sein.
+$Probe = Join-Path $env:TEMP 'abiplaner-classmap.php'
+Set-Content -Path $Probe -Encoding Ascii -Value @'
+<?php
+$fehlt = array_filter(require $argv[1], fn ($f) => ! is_file($f));
+if ($fehlt) { fwrite(STDERR, "Fehlt nach dem Aufraeumen:\n" . implode("\n", array_slice($fehlt, 0, 20)) . "\n"); exit(1); }
+'@
+Laufe $Php @($Probe, (Join-Path $Vendor 'composer\autoload_classmap.php'))
+Remove-Item $Probe -Force
+$Nachher = Get-ChildItem $Vendor -Recurse -File | Measure-Object Length -Sum
+Write-Host ('   vendor: {0:N0} MB -> {1:N0} MB, {2} Dateien' -f ($Vorher / 1MB), ($Nachher.Sum / 1MB), $Nachher.Count)
 
 Schritt 'Oberflaeche bauen'
 Push-Location $Root
