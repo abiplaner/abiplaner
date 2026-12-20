@@ -18,13 +18,13 @@
     if ($isMuendlich) {
         $divStyle .= " color: #2563eb;";
     } elseif ($exam->exam_type === 'kurzarbeit') {
-        $divStyle .= " color: #047857;";
+        $divStyle .= " color: #047857; font-style: italic;";
     } else {
         $divStyle .= " color: #9b2c2c;";
     }
 @endphp
 <div style="{{ $divStyle }}">
-    <strong>
+    <strong{!! ($regelQ132 ?? false) && $exam->exam_type === 'kurzarbeit' ? ' style="font-weight: normal;"' : '' !!}>
         @if($examTypeLabel !== '')
             {{ $examTypeLabel }}
         @endif

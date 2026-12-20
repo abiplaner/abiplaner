@@ -106,6 +106,15 @@
             max-height: 24px;
             overflow: hidden;
         }
+        @if($regelQ132)
+        /* 13/2: Klausur und Kurzarbeit einer Schiene stehen untereinander – nichts abschneiden */
+        .cell-content {
+            height: auto;
+            min-height: 24px;
+            max-height: none;
+            overflow: visible;
+        }
+        @endif
         /* Page margins setup for DomPDF */
         @page {
             margin: 0.5cm;
@@ -115,7 +124,7 @@
 <body>
     <div class="header">
         <h1 style="margin: 0; padding-bottom: 5px;">
-            Klausurplan: {{ $period->name }} 
+            {{ $regelQ132 ? 'Klausur- und Kurzarbeitenplan' : 'Klausurplan' }}: {{ $period->name }} 
             <span style="font-weight: normal; font-size: 14px; color: #555; margin-left: 10px;">
                 {{ $schoolYear }} | Stand: {{ date('d.m.Y') }}
             </span>
@@ -475,5 +484,10 @@
             @endforeach
         </tbody>
     </table>
+
+    @if($regelQ132)
+        <p style="margin: 4px 0 2px; font-weight: bold;">eA: Deutsch, Mathematik und Leistungsfächer schreiben in 13/2 Klausuren</p>
+        <p style="margin: 0; font-style: italic;">gA: Alle anderen Fächer schreiben in 13/2 Kurzarbeiten (KA). In Mathematik kommt zur Klausur eine Kurzarbeit hinzu.</p>
+    @endif
 </body>
 </html>
