@@ -308,7 +308,9 @@
                                                                 }
                                                             }
                                                         }
-                                                        $hatUnterzeile = !empty($blockMitUnterzeile);
+                                                        // Ebenso mehrtägige Schultermine (z. B. Musikprobentage) mit Prüfungen
+                                                        $terminKopfzeilen = \App\Support\KlausurplanWoche::terminKopfzeilen($week['days']);
+                                                        $hatUnterzeile = !empty($blockMitUnterzeile) || !empty($terminKopfzeilen);
                                                         $unterzeile = []; // [Tagesindex => [Tag, Block-Prüfung]]
                                                     @endphp
                                                     <tr>
@@ -370,8 +372,9 @@
                                                                             $mergedEvent = $event;
                                                                         }
                                                                         
-                                                                        // Update colspan if event spans more days
-                                                                        if ($currentSpan > $colspan) {
+                                                                        // Update colspan if event spans more days (ein Prüfungsblock behält
+                                                                        // seine Breite, sonst verdeckte er Prüfungen der übrigen Termintage)
+                                                                        if (!$mergedMultiDayExam && $currentSpan > $colspan) {
                                                                             $colspan = $currentSpan;
                                                                         }
                                                                     }
@@ -421,17 +424,17 @@
                                                                 // Weitere Prüfungen im Zeitraum eines mehrtägigen Blocks (z. B. eine
                                                                 // Klausur während der Prakt./Mdl. Prüfungen) dürfen nicht verdeckt werden.
                                                                 // Sie stehen dann in einer zweiten Zeile in ihrer eigenen Tageszelle.
-                                                                $otherExamsInMergedSpan = $mergedMultiDayExam && isset($blockMitUnterzeile[$i]);
+                                                                $otherExamsInMergedSpan = $mergedMultiDayExam ? isset($blockMitUnterzeile[$i]) : isset($terminKopfzeilen[$i]);
                                                                 if ($otherExamsInMergedSpan) {
                                                                     for ($j = 0; $j < $colspan; $j++) {
                                                                         if (isset($week['days'][$i + $j])) {
-                                                                            $unterzeile[$i + $j] = [$week['days'][$i + $j], $mergedMultiDayExam];
+                                                                            $unterzeile[$i + $j] = [$week['days'][$i + $j], $mergedMultiDayExam, $mergedEvent];
                                                                         }
                                                                     }
                                                                 }
 
                                                                 // Center align for merged multi-day exams or events without exams
-                                                                $alignClass = ($mergedMultiDayExam || ($mergedEvent && !$hasExamsInMergedPeriod && !$hasGlobalEvent)) ? 'align-middle text-center' : 'align-top';
+                                                                $alignClass = ($mergedMultiDayExam || $otherExamsInMergedSpan || ($mergedEvent && !$hasExamsInMergedPeriod && !$hasGlobalEvent)) ? 'align-middle text-center' : 'align-top';
                                                             @endphp
                                                             
                                                             <td 
@@ -521,41 +524,20 @@
                                                                 
                                                                 {{-- Merged Event Header (only if no merged exam) --}}
                                                                 @elseif($mergedEvent)
-                                                                    @if(!$hasExamsInMergedPeriod)
-                                                                        {{-- Compact display (like vacation) --}}
-                                                                        <div class="font-bold {{ match($mergedEvent->type) {
-                                                                            'veranstaltung' => 'text-yellow-800',
-                                                                            'exkursion' => 'text-green-800',
-                                                                            default => 'text-gray-800'
-                                                                        } }}">
-                                                                            {{ $mergedEvent->name }}
-                                                                        </div>
-                                                                        @if($mergedEvent->description)
-                                                                            <div class="text-xs text-gray-600 mt-0.5">{{ $mergedEvent->description }}</div>
-                                                                        @endif
-                                                                    @else
-                                                                        {{-- Detailed display with exams below --}}
-                                                                        <div class="mb-2 p-1.5 bg-white bg-opacity-60 rounded border border-gray-200 text-center">
-                                                                            <div class="font-bold text-sm {{ match($mergedEvent->type) {
-                                                                                'veranstaltung' => 'text-yellow-800',
-                                                                                'exkursion' => 'text-green-800',
-                                                                                default => 'text-gray-800'
-                                                                            } }}">
-                                                                                {{ $mergedEvent->name }}
-                                                                            </div>
-                                                                            @if($mergedEvent->description)
-                                                                                <div class="text-xs text-gray-600 mt-0.5">{{ $mergedEvent->description }}</div>
-                                                                            @endif
-                                                                            {{-- Compact date range for header --}}
-                                                                            <div class="text-xs text-gray-500">
-                                                                                {{ $day['date']->format('d.m.') }} - {{ $week['days'][$i + $colspan - 1]['date']->format('d.m.') }}
-                                                                            </div>
-                                                                        </div>
+                                                                    <div class="font-bold {{ match($mergedEvent->type) {
+                                                                        'veranstaltung' => 'text-yellow-800',
+                                                                        'exkursion' => 'text-green-800',
+                                                                        default => 'text-gray-800'
+                                                                    } }}">
+                                                                        {{ $mergedEvent->name }}
+                                                                    </div>
+                                                                    @if($mergedEvent->description)
+                                                                        <div class="text-xs text-gray-600 mt-0.5">{{ $mergedEvent->description }}</div>
                                                                     @endif
                                                                 @endif
 
                                                                 {{-- Content Loop (Single Day or Merged Days) --}}
-                                                                @if(!$mergedMultiDayExam)
+                                                                @if(!$mergedMultiDayExam && !$otherExamsInMergedSpan)
                                                                     {{-- Only show individual exams if NOT displaying a merged multi-day exam --}}
                                                                     @for($k = 0; $k < $colspan; $k++)
                                                                         @php
@@ -563,13 +545,6 @@
                                                                             $currentDay = $week['days'][$currentDayIndex];
                                                                         @endphp
                                                                         
-                                                                        {{-- If merged, show date header for inner days if there are exams --}}
-                                                                        @if($colspan > 1 && $currentDay['exams']->isNotEmpty())
-                                                                            <div class="text-xs font-semibold text-gray-500 mt-2 mb-1 border-b border-gray-200">
-                                                                                {{ $currentDay['date']->format('d.m.') }} ({{ $currentDay['date']->locale('de')->dayName }})
-                                                                            </div>
-                                                                        @endif
-
                                                                         {{-- Global Events (Feiertage) --}}
                                                                         @foreach($currentDay['global_events'] as $event)
                                                                             <div class="font-medium text-red-700 mb-1">
@@ -617,11 +592,11 @@
                                                     </tr>
 
                                                     @if($hatUnterzeile)
-                                                        {{-- Zweite Zeile: die übrigen Prüfungen unter einem mehrtägigen Block, je in ihrer Tageszelle --}}
+                                                        {{-- Zweite Zeile: die Prüfungen unter einem mehrtägigen Block oder Schultermin, je in ihrer Tageszelle --}}
                                                         <tr>
-                                                            @foreach($unterzeile as [$currentDay, $blockExam])
+                                                            @foreach($unterzeile as [$currentDay, $blockExam, $kopfTermin])
                                                                 @php
-                                                                    $dayExams = $currentDay['exams']->reject(fn($e) => $e->id === $blockExam->id);
+                                                                    $dayExams = $currentDay['exams']->reject(fn($e) => $e->id === $blockExam?->id);
                                                                 @endphp
                                                                 <td
                                                                     class="border border-gray-300 px-2 py-2 align-top {{ $dayExams->isNotEmpty() ? 'bg-blue-50' : '' }} drop-zone relative"
@@ -638,6 +613,14 @@
                                                                     @foreach($dayExams as $exam)
                                                                         @include('timetable.partials.exam-eintrag', ['exam' => $exam, 'currentDay' => $currentDay])
                                                                     @endforeach
+                                                                    @if(!$blockExam)
+                                                                        {{-- Unter einem Prüfungsblock stehen die übrigen Termine schon in der Kopfzeile --}}
+                                                                        @foreach($currentDay['school_events']->reject(fn($e) => $e->id === $kopfTermin?->id) as $event)
+                                                                            <div class="font-medium {{ $event->type === 'exkursion' ? 'text-green-700' : ($event->type === 'veranstaltung' ? 'text-yellow-700' : 'text-gray-700') }}">
+                                                                                {{ $event->name }}
+                                                                            </div>
+                                                                        @endforeach
+                                                                    @endif
                                                                     @include('timetable.partials.kurzarbeit-knopf', ['datum' => $currentDay['date']->format('Y-m-d')])
                                                                 </td>
                                                             @endforeach

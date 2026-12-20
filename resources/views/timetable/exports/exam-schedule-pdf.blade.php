@@ -101,20 +101,10 @@
             font-size: 9pt;
             letter-spacing: 0.5px;
         }
+        /* Mehrere Einträge am selben Tag stehen untereinander – nichts abschneiden */
         .cell-content {
-            height: 38px; /* Slightly less than row height to allow for borders/padding */
-            max-height: 24px;
-            overflow: hidden;
-        }
-        @if($regelQ132)
-        /* 13/2: Klausur und Kurzarbeit einer Schiene stehen untereinander – nichts abschneiden */
-        .cell-content {
-            height: auto;
             min-height: 24px;
-            max-height: none;
-            overflow: visible;
         }
-        @endif
         /* Page margins setup for DomPDF */
         @page {
             margin: 0.5cm;
@@ -193,7 +183,9 @@
                             }
                         }
                     }
-                    $hatUnterzeile = !empty($blockMitUnterzeile);
+                    // Ebenso mehrtägige Schultermine (z. B. Musikprobentage) mit Prüfungen
+                    $terminKopfzeilen = $fullWeekEvent ? [] : \App\Support\KlausurplanWoche::terminKopfzeilen($week['days']);
+                    $hatUnterzeile = !empty($blockMitUnterzeile) || !empty($terminKopfzeilen);
                     $unterzeile = [];
                 @endphp
 
@@ -273,12 +265,11 @@
                                         // Always set mergedEvent if found (even if exam exists), but only use colspan if no exam
                                         if ($tempColspan > 1 && !$mergedEvent) {
                                             $mergedEvent = $event;
-                                            
-                                            // Only update main colspan if we don't have a multi-day exam priority
-                                            if (!$mergedMultiDayExam) {
-                                                $colspan = $tempColspan;
-                                                $skipDayIndex = $i + $colspan - 1;
-                                            }
+                                        }
+                                        // Only update main colspan if we don't have a multi-day exam priority
+                                        if (!$mergedMultiDayExam && $tempColspan > $colspan) {
+                                            $colspan = $tempColspan;
+                                            $skipDayIndex = $i + $colspan - 1;
                                         }
                                     }
                                 }
@@ -301,11 +292,11 @@
 
                                 // Weitere Prüfungen im Zeitraum eines mehrtägigen Blocks dürfen nicht verdeckt werden
                                 // (sie stehen dann in einer zweiten Zeile in ihrer eigenen Tageszelle)
-                                $otherExamsInMergedSpan = $mergedMultiDayExam && isset($blockMitUnterzeile[$i]);
+                                $otherExamsInMergedSpan = $mergedMultiDayExam ? isset($blockMitUnterzeile[$i]) : isset($terminKopfzeilen[$i]);
                                 if ($otherExamsInMergedSpan) {
                                     for ($k = 0; $k < $colspan; $k++) {
                                         if (isset($week['days'][$i + $k])) {
-                                            $unterzeile[$i + $k] = [$week['days'][$i + $k], $mergedMultiDayExam];
+                                            $unterzeile[$i + $k] = [$week['days'][$i + $k], $mergedMultiDayExam, $mergedEvent];
                                         }
                                     }
                                 }
@@ -331,7 +322,7 @@
                                         default => 'background-color: #ebf8ff;' // blue
                                     };
                                     
-                                    if ($isCompact) {
+                                    if ($isCompact || $otherExamsInMergedSpan) {
                                         $contentAlign = 'vertical-align: middle; text-align: center;';
                                         $textColor = 'color: #2d3748; font-weight: bold;';
                                     }
@@ -415,7 +406,7 @@
                                     @endif
 
                                     {{-- CONTENT LOOP --}}
-                                    @if(!$mergedMultiDayExam && !$isCompact)
+                                    @if(!$mergedMultiDayExam && !$isCompact && !$otherExamsInMergedSpan)
                                         @for($k = 0; $k < $colspan; $k++)
                                             @php 
                                                 $currentDayIndex = $i + $k;
@@ -463,12 +454,12 @@
                 </tr>
 
                 @if($hatUnterzeile)
-                    {{-- Zweite Zeile: die übrigen Prüfungen unter einem mehrtägigen Block, je in ihrer Tageszelle --}}
+                    {{-- Zweite Zeile: die Prüfungen unter einem mehrtägigen Block oder Schultermin, je in ihrer Tageszelle --}}
                     <tr>
-                        @foreach($unterzeile as [$currentDay, $blockExam])
+                        @foreach($unterzeile as [$currentDay, $blockExam, $kopfTermin])
                             <td class="week-cell" style="background-color: #ffffff; vertical-align: top; color: #1a202c;">
                                 <div class="cell-content">
-                                    @foreach($currentDay['exams']->reject(fn($e) => $e->id === $blockExam->id) as $exam)
+                                    @foreach($currentDay['exams']->reject(fn($e) => $e->id === $blockExam?->id) as $exam)
                                         @include('timetable.exports.partials.exam-eintrag-pdf', ['exam' => $exam])
                                     @endforeach
                                     @foreach($currentDay['global_events'] as $gEvent)
@@ -476,6 +467,13 @@
                                             {{ $gEvent->title }}
                                         </div>
                                     @endforeach
+                                    @if(!$blockExam)
+                                        @foreach($currentDay['school_events']->reject(fn($e) => $e->id === $kopfTermin?->id) as $sEvent)
+                                            <div style="background-color: #ebf8ff; color: #2c5282; padding: 2px 4px; border-radius: 2px; font-size: 10px; margin-bottom: 1px;">
+                                                {{ $sEvent->name }}
+                                            </div>
+                                        @endforeach
+                                    @endif
                                 </div>
                             </td>
                         @endforeach
