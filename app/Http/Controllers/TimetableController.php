@@ -12,6 +12,7 @@ use App\Models\Teacher;
 use App\Models\TimetableEntry;
 use App\Services\KlausurenplanZeitraeumeService;
 use App\Services\TimetableImportPreviewService;
+use App\Support\KlausurRegelQ132;
 use App\Support\SchoolYear;
 use App\Services\TimetableImportService;
 use Illuminate\Http\Request;
@@ -591,14 +592,24 @@ class TimetableController extends Controller
         // Flatten course codes from all existing entries into a single lookup array
         // (Kurzarbeiten zählen nicht: eine Schiene mit Kurzarbeit braucht trotzdem noch ihre Klausur)
         $assignedCourses = [];
+        $geplanteKurzarbeiten = [];
         foreach ($existingExamEntries as $entry) {
-            if ($entry->exam_type === 'kurzarbeit') {
-                continue;
-            }
             foreach ($entry->course_codes as $code) {
-                 $assignedCourses[$code] = true;
+                if ($entry->exam_type === 'kurzarbeit') {
+                    $geplanteKurzarbeiten[$code] = true;
+                } else {
+                    $assignedCourses[$code] = true;
+                }
+                // Eine mündliche/praktische Prüfung ersetzt in 13/2 auch die Kurzarbeit
+                if (in_array($entry->exam_type, ['muendlich', 'kolloquium'], true)) {
+                    $geplanteKurzarbeiten[$code] = true;
+                }
             }
         }
+
+        // In 13/2 schreiben nur noch D, M und die Leistungsfächer eine Klausur,
+        // alle anderen (und zusätzlich M) eine Kurzarbeit.
+        $regelQ132 = KlausurRegelQ132::gilt($period->name);
 
         // Structure tracks by Grade -> Day -> ['tracks' => []]
         $courseTracks = collect();
@@ -716,7 +727,27 @@ class TimetableController extends Controller
             
             $trackForView['courses_display'] = array_values($filteredCourses); // Re-indexed for display only
 
-            $kurzarbeitSchienen->push($trackForView);
+            if ($regelQ132) {
+                $kurzarbeitKurse = KlausurRegelQ132::kurzarbeitKurse($trackForView['courses_display']);
+                $trackForView['offen'] = [
+                    'schriftlich' => array_values(array_filter(
+                        KlausurRegelQ132::klausurKurse($trackForView['courses_display']),
+                        fn ($kurs) => !isset($assignedCourses[$kurs])
+                    )),
+                    'kurzarbeit' => array_values(array_filter(
+                        $kurzarbeitKurse,
+                        fn ($kurs) => !isset($geplanteKurzarbeiten[$kurs])
+                    )),
+                ];
+                $allAssigned = $trackForView['offen']['schriftlich'] === [] && $trackForView['offen']['kurzarbeit'] === [];
+
+                // „+ KA" bietet nur Kurse an, die eine Kurzarbeit schreiben
+                if ($kurzarbeitKurse !== []) {
+                    $kurzarbeitSchienen->push(['courses_display' => $kurzarbeitKurse] + $trackForView);
+                }
+            } else {
+                $kurzarbeitSchienen->push($trackForView);
+            }
 
             // Bereits vollständig verplante Schienen erscheinen nicht mehr in der Seitenleiste
             if ($allAssigned) {
@@ -854,6 +885,7 @@ class TimetableController extends Controller
             'periodName' => $periodName,
             'courseTracks' => $courseTracks,
             'kurzarbeitSchienen' => $kurzarbeitSchienen->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values(),
+            'regelQ132' => $regelQ132,
             'availablePeriods' => $availablePeriods,
         ]);
     }
@@ -1071,11 +1103,10 @@ class TimetableController extends Controller
             'track.all_time_slots' => 'required|string',
             'exam_date' => 'required|date',
             'exam_end_date' => 'nullable|date|after_or_equal:exam_date',
-            'exam_type' => 'nullable|in:schriftlich,muendlich,kolloquium,kurzarbeit',
+            'exam_type' => 'nullable|in:schriftlich,muendlich,kolloquium,kurzarbeit,nach_regel',
             'is_conflict' => 'boolean',
         ]);
         $examType = $validated['exam_type'] ?? 'schriftlich';
-        $istKurzarbeit = $examType === 'kurzarbeit';
         
         $period = ExamSchedulePeriod::findOrFail($validated['period_id']);
         $track = $validated['track'];
@@ -1127,46 +1158,49 @@ class TimetableController extends Controller
             $endPeriod = $track['period'];
         }
         
-        $createdCount = 0;
-        
-        // ==========================================
-        // COLLISION DETECTION
-        // Je Kurs und Zeitraum eine Klausur (bzw. mdl./prakt. Prüfung) und
-        // höchstens eine Kurzarbeit. Beide zählen getrennt; am selben Tag
-        // darf ein Kurs aber nie zweimal stehen.
-        // ==========================================
-        $conflictingCourses = [];
-        ExamScheduleEntry::where('exam_schedule_period_id', $period->id)
-            ->get()
-            ->each(function($entry) use ($coursesToSave, $istKurzarbeit, $examDate, &$conflictingCourses) {
-                $gleicheArt = ($entry->exam_type === 'kurzarbeit') === $istKurzarbeit;
-                $gleicherTag = $entry->exam_date->isSameDay(\Carbon\Carbon::parse($examDate))
-                    || ($entry->exam_end_date && \Carbon\Carbon::parse($examDate)->between($entry->exam_date, $entry->exam_end_date));
-                if (!$gleicheArt && !$gleicherTag) {
-                    return;
-                }
+        // Was angelegt wird: normalerweise ein Eintrag mit allen Kursen der Schiene.
+        // In 13/2 schreiben nur noch Deutsch, Mathematik und die Leistungsfächer eine
+        // Klausur, die übrigen Kurse eine Kurzarbeit: Eine gemischte Schiene ergibt
+        // dort zwei Einträge (siehe KlausurRegelQ132).
+        $teile = [$examType => $coursesToSave];
+        if (KlausurRegelQ132::gilt($period->name)) {
+            $klausurKurse = KlausurRegelQ132::klausurKurse($coursesToSave);
+            $teile = match ($examType) {
+                'nach_regel' => [
+                    'schriftlich' => $klausurKurse,
+                    'kurzarbeit' => array_values(array_diff($coursesToSave, $klausurKurse)),
+                ],
+                'schriftlich' => ['schriftlich' => $klausurKurse],
+                'kurzarbeit' => ['kurzarbeit' => KlausurRegelQ132::kurzarbeitKurse($coursesToSave)],
+                default => $teile,
+            };
+            $teile = array_filter($teile);
 
-                foreach ($coursesToSave as $course) {
-                    if (in_array($course, $entry->course_codes) && !isset($conflictingCourses[$course])) {
-                        $conflictingCourses[$course] = [
-                            'date' => $entry->exam_date,
-                            'type' => $entry->exam_type,
-                        ];
-                    }
-                }
-            });
-        
-        // If there are conflicts, return error with details
+            if ($teile === []) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $examType === 'kurzarbeit'
+                        ? 'In 13/2 schreiben Deutsch und die Leistungsfächer eine Klausur, keine Kurzarbeit.'
+                        : 'In 13/2 schreiben nur Deutsch, Mathematik und die Leistungsfächer eine Klausur. Bitte als Kurzarbeit eintragen.',
+                ], 422);
+            }
+        } elseif ($examType === 'nach_regel') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Die Aufteilung in Klausur und Kurzarbeit gibt es nur in 13/2.',
+            ], 422);
+        }
+
+        // Erst alle Teile prüfen, dann anlegen – nie nur die Hälfte einer Schiene.
+        $conflictingCourses = [];
+        foreach ($teile as $art => $kurse) {
+            $conflictingCourses += $this->kollidierendeKurse($period, $kurse, $art, $examDate);
+        }
+
         if (!empty($conflictingCourses)) {
             $conflictDetails = collect($conflictingCourses)->map(function($info, $course) {
                 $date = \Carbon\Carbon::parse($info['date'])->format('d.m.Y');
-                $type = match ($info['type']) {
-                    'muendlich' => 'mündlich',
-                    'kolloquium' => 'Kolloquium',
-                    'kurzarbeit' => 'Kurzarbeit',
-                    default => 'schriftlich',
-                };
-                return "$course ($type am $date)";
+                return "$course ({$this->pruefungsartText($info['type'])} am $date)";
             })->join(', ');
             
             return response()->json([
@@ -1176,29 +1210,30 @@ class TimetableController extends Controller
             ], 409); // 409 Conflict
         }
         
-        // No conflicts - proceed with creating the entry
+        // No conflicts - proceed with creating the entries
         $notes = null;
         if ($isConflict) {
             $notes = '⚠️ Konflikt: Kein Unterricht an diesem Wochentag!';
         }
         
-        // Extract subject from FIRST course code (e.g., 1m1 -> m, 3inf1 -> inf)
-        $firstCourse = $coursesToSave[0];
-        $subject = preg_replace('/^[0-9]+([a-z]+).*$/i', '$1', $firstCourse);
-        
-        ExamScheduleEntry::create([
-            'exam_schedule_period_id' => $period->id,
-            'exam_date' => $examDate,
-            'exam_end_date' => $istKurzarbeit ? null : ($validated['exam_end_date'] ?? null),
-            'exam_type' => $examType,
-            // time_slot is computed from start_period and end_period - don't set it manually!
-            'start_period' => $startPeriod,
-            'end_period' => $endPeriod,
-            'course_codes' => $coursesToSave, // Model will implode to string
-            'subject' => $subject,
-            'notes' => $notes,
-        ]);
-        $createdCount = 1;
+        DB::transaction(function () use ($teile, $period, $examDate, $validated, $startPeriod, $endPeriod, $notes) {
+            foreach ($teile as $art => $kurse) {
+                ExamScheduleEntry::create([
+                    'exam_schedule_period_id' => $period->id,
+                    'exam_date' => $examDate,
+                    'exam_end_date' => $art === 'kurzarbeit' ? null : ($validated['exam_end_date'] ?? null),
+                    'exam_type' => $art,
+                    // time_slot is computed from start_period and end_period - don't set it manually!
+                    'start_period' => $startPeriod,
+                    'end_period' => $endPeriod,
+                    'course_codes' => $kurse, // Model will implode to string
+                    // Extract subject from FIRST course code (e.g., 1m1 -> m, 3inf1 -> inf)
+                    'subject' => preg_replace('/^[0-9]+([a-z]+).*$/i', '$1', $kurse[0]),
+                    'notes' => $notes,
+                ]);
+            }
+        });
+        $createdCount = count($teile);
         
         return response()->json([
             'success' => true,
@@ -1207,6 +1242,46 @@ class TimetableController extends Controller
             'skipped' => 0,
             'has_conflict' => $isConflict,
         ]);
+    }
+
+    /**
+     * Kurse, die an dem Tag bzw. in dem Zeitraum nicht mehr eingetragen werden
+     * dürfen: Je Kurs und Zeitraum eine Klausur (bzw. mdl./prakt. Prüfung) und
+     * höchstens eine Kurzarbeit. Beide zählen getrennt; am selben Tag darf ein
+     * Kurs aber nie zweimal stehen.
+     *
+     * @param array<int, string> $kurse
+     * @return array<string, array{date: \Carbon\Carbon, type: string}>
+     */
+    private function kollidierendeKurse(ExamSchedulePeriod $period, array $kurse, string $art, string $datum): array
+    {
+        $tag = \Carbon\Carbon::parse($datum);
+        $treffer = [];
+
+        foreach (ExamScheduleEntry::where('exam_schedule_period_id', $period->id)->get() as $entry) {
+            $gleicheArt = ($entry->exam_type === 'kurzarbeit') === ($art === 'kurzarbeit');
+            $gleicherTag = $entry->exam_date->isSameDay($tag)
+                || ($entry->exam_end_date && $tag->between($entry->exam_date, $entry->exam_end_date));
+            if (!$gleicheArt && !$gleicherTag) {
+                continue;
+            }
+
+            foreach (array_intersect($kurse, $entry->course_codes) as $kurs) {
+                $treffer[$kurs] ??= ['date' => $entry->exam_date, 'type' => $entry->exam_type];
+            }
+        }
+
+        return $treffer;
+    }
+
+    private function pruefungsartText(?string $art): string
+    {
+        return match ($art) {
+            'muendlich' => 'mündlich',
+            'kolloquium' => 'Kolloquium',
+            'kurzarbeit' => 'Kurzarbeit',
+            default => 'schriftlich',
+        };
     }
 
     /**
@@ -1262,8 +1337,7 @@ class TimetableController extends Controller
         if (!empty($conflictingCourses)) {
             $conflictDetails = collect($conflictingCourses)->map(function($info, $course) use ($newDate) {
                 $date = $newDate->format('d.m.Y');
-                $type = $info['type'] === 'muendlich' ? 'mündlich' : ($info['type'] === 'kolloquium' ? 'Kolloquium' : 'schriftlich');
-                return "$course ($type bereits am $date)";
+                return "$course ({$this->pruefungsartText($info['type'])} bereits am $date)";
             })->join(', ');
             
             if (request()->wantsJson()) {
@@ -1406,6 +1480,7 @@ class TimetableController extends Controller
             'period' => $period,
             'weeks' => $weeks,
             'schoolYear' => $schoolYear,
+            'regelQ132' => KlausurRegelQ132::gilt($period->name),
         ]);
 
         $pdf->setPaper('a4', 'landscape');
