@@ -41,6 +41,10 @@ Der Dateiaufbau steht im Kapitel *Geführte Importe*, samt Vorlage.
 - **Klassenplan** und **Lehrerplan** als eigene Seiten.
 - **Klausurenplan** — die Übersicht der Schulaufgaben; `/timetable` führt
   direkt dorthin.
+  **In 13/2** schreiben nur noch Deutsch, Mathematik und die Leistungsfächer
+  eine Klausur, alle anderen Kurse eine Kurzarbeit (KA); in Mathematik wird
+  zusätzlich die Kurzarbeit geplant. Eine gemischte Schiene teilt die Anwendung
+  beim Eintragen auf, beide Teile lassen sich danach einzeln verschieben.
 - **Lehrerverfügbarkeit** — siehe eigenes Kapitel.
 
 ## Wo die freien Tage wirken
