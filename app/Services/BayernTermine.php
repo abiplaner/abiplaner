@@ -63,7 +63,6 @@ class BayernTermine
         'kurswahl_aenderung' => ['event_type' => 'deadline', 'color' => '#F59E0B', 'is_recurring' => false, 'priority' => 5, 'stufen' => [11, 12]],
         'kursprogramm' => ['event_type' => 'deadline', 'color' => '#F59E0B', 'is_recurring' => false, 'priority' => 7, 'stufen' => [11]],
         'bewerber' => ['event_type' => 'deadline', 'color' => '#F59E0B', 'is_recurring' => true, 'priority' => 8, 'stufen' => [13]],
-        'verwaltung' => ['event_type' => 'administration', 'color' => '#8B5CF6', 'is_recurring' => false, 'priority' => 6, 'stufen' => null],
         'vergabe' => ['event_type' => 'deadline', 'color' => '#F59E0B', 'is_recurring' => false, 'priority' => 7, 'stufen' => [13]],
     ];
 

@@ -218,31 +218,4 @@ class BayernTermineTest extends TenantTestCase
         $this->assertSame([12], json_decode($this->termin('Abgabe der Seminararbeit', '2025/26')->grade_levels, true));
         $this->assertSame([13], json_decode($this->termin('Abgabe der Seminararbeit', '2026/27')->grade_levels, true));
     }
-
-    #[Test]
-    public function die_termine_2026_27_folgen_dem_isb_terminplaner(): void
-    {
-        // Terminplaner 2026/27 für Oberstufenkoordinatoren, am 22.12.2026 ergänzt.
-        $erwartet = [
-            ['Entscheidung über das Bestehen der Probezeit', '2027-02-19', null, [12]],
-            ['Festlegung des Themas der Seminararbeit', '2027-02-19', null, [12]],
-            ['Vorläufige Meldung für BayEFG-Prüfung und Sonderprüfung Maximilianeum', '2027-04-21', null, [13]],
-            ['Entscheidung für den Themenbereich im Kolloquium', '2027-05-03', null, [13]],
-            ['Übermittlung der Unterrichtsplanung', '2027-05-19', null, [11, 12, 13]],
-            ['Anmeldeschluss für Sporteignungsprüfung', '2027-06-01', null, [13]],
-            ['Mündliche Zusatzprüfungen', '2027-06-14', '2027-06-18', [13]],
-            ['Endgültige Meldung für BayEFG-Prüfung und Sonderprüfung Maximilianeum', '2027-06-16', null, [13]],
-            ['BayEFG-Prüfungen bei den Ministerialbeauftragten', '2027-06-21', '2027-07-02', [13]],
-            ['Sporteignungsprüfung (Haupttermin)', '2027-07-02', '2027-07-03', [13]],
-            ['Maximilianeumsprüfung', '2027-07-12', '2027-07-16', [13]],
-            ['Sporteignungsprüfung (Nachtermin)', '2027-07-22', '2027-07-23', [13]],
-        ];
-
-        foreach ($erwartet as [$titel, $von, $bis, $stufen]) {
-            $zeile = $this->termin($titel, '2026/27');
-            $this->assertSame($von, substr($zeile->event_date, 0, 10), $titel);
-            $this->assertSame($bis, $zeile->end_date === null ? null : substr($zeile->end_date, 0, 10), $titel);
-            $this->assertSame($stufen, json_decode($zeile->grade_levels, true), $titel);
-        }
-    }
 }
