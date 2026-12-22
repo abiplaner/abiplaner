@@ -1,17 +1,17 @@
 {
     "schuljahr": "2026/27",
-    "stand": "2026-11-23",
+    "stand": "2026-12-22",
     "quellen": [
         "Ferien: BayMBl. 2022 Nr. 747 (Ferienordnung 2024/25 bis 2029/30)",
         "Abitur 2027: BayMBl. 2025 Nr. 354 vom 03.09.2025",
-        "Fristen der Oberstufe: aus den Regeln des ISB-Terminplaners 2025/26 abgeleitet (Terminplaner 2026/27 lag am 21.09.2026 nicht vor)"
+        "Fristen der Oberstufe: ISB-Terminplaner für Oberstufenkoordinatoren 2026/27 (Fassung vom 02.10.2026)"
     ],
     "hinweise": [
         "Ferien am 23.11.2026 auf den ersten und letzten Ferientag der Ferienordnung gestellt (vorher teils mit Wochenende: Herbst bis 08.11., Weihnachten bis 10.01., Ostern bis 04.04., Pfingsten 17.–30.05.).",
         "Sommerferien 2026 gehören zum Schuljahr 2026/27 (Stichtag 1. August); vorher im Bestand 2025/26 ab 01.08.2026.",
         "Kurswahl-Änderung: Unterrichtsbeginn + 27 Tage. Zeugnis AA 13/1: erster Unterrichtstag nach dem 23.01. Zeugnis AA 12/1: letzter Unterrichtstag der 2. vollen Unterrichtswoche im Februar (Ferienwoche zählt nicht). Festlegung mündlich: erster schriftlicher Tag − 42 Tage.",
         "Festlegung des dritten Abiturprüfungsfachs am Fr 29.01.2027 und Seminararbeit Q13 am 10.11.2026 nach Wilfrieds Vorgabe vom 21.09.2026.",
-        "Nicht belegt: „Meldung anderer Bewerber“ (15.12.) ist der Wert von 2025/26."
+        "Am 22.12.2026 mit dem ISB-Terminplaner 2026/27 abgeglichen: Die zuvor abgeleiteten Fristen stimmen, auch „Meldung anderer Bewerber“ (15.12.). Ergänzt wurden die noch kommenden Termine; vergangene und solche ohne festen Tag fehlen bewusst."
     ],
     "abitur": {
         "jahr": 2027,
@@ -61,6 +61,8 @@
         {"art": "ferien", "titel": "Frühjahrsferien", "von": "2027-02-08", "bis": "2027-02-12"},
         {"art": "zeugnis_12", "titel": "Zeugnis AA 12/1", "von": "2027-02-19", "schultag": true,
             "beschreibung": "Letzter Unterrichtstag der 2. vollen Unterrichtswoche im Februar"},
+        {"art": "verwaltung", "titel": "Entscheidung über das Bestehen der Probezeit", "von": "2027-02-19", "schultag": true, "stufen": [12]},
+        {"art": "seminararbeit", "titel": "Festlegung des Themas der Seminararbeit", "von": "2027-02-19", "schultag": true, "stufen": [12]},
         {"art": "praktisch", "titel": "Frühester Beginn praktische Prüfungen Musik", "von": "2027-03-08",
             "beschreibung": "Praktische Prüfungen im Fach Musik werden nicht vor diesem Tag durchgeführt (BayMBl. 2025 Nr. 354, Nr. 1.3)."},
         {"art": "abiturfrist", "titel": "Endgültige Festlegung der mündlichen Abiturprüfungsfächer", "von": "2027-03-10", "schultag": true,
@@ -71,18 +73,32 @@
         {"art": "feiertag", "titel": "Ostermontag", "von": "2027-03-29"},
         {"art": "kursprogramm", "titel": "Letzter Termin zur Wahl des Kursprogramms", "von": "2027-04-15", "schultag": true,
             "beschreibung": "Letzter Termin zur Wahl des Kursprogramms für die Q12 und Q13"},
+        {"art": "sonderpruefung", "titel": "Vorläufige Meldung für BayEFG-Prüfung und Sonderprüfung Maximilianeum", "von": "2027-04-21", "schultag": true,
+            "beschreibung": "Bis 15 Uhr bei den Ministerialbeauftragten"},
         {"art": "feiertag", "titel": "Maifeiertag", "von": "2027-05-01"},
+        {"art": "abiturfrist", "titel": "Entscheidung für den Themenbereich im Kolloquium", "von": "2027-05-03", "schultag": true,
+            "beschreibung": "Spätester Termin zur Entscheidung für einen der angebotenen Themenbereiche"},
         {"art": "feiertag", "titel": "Christi Himmelfahrt", "von": "2027-05-06"},
         {"art": "freier_tag", "titel": "Pfingstsonntag", "von": "2027-05-16"},
         {"art": "feiertag", "titel": "Pfingstmontag", "von": "2027-05-17"},
         {"art": "ferien", "titel": "Pfingstferien", "von": "2027-05-18", "bis": "2027-05-28"},
+        {"art": "verwaltung", "titel": "Übermittlung der Unterrichtsplanung", "von": "2027-05-19", "stufen": [11, 12, 13],
+            "beschreibung": "Vorlagetermin Unterrichtsplanung (liegt in den Pfingstferien)"},
         {"art": "feiertag", "titel": "Fronleichnam", "von": "2027-05-27"},
-        {"art": "zusatzpruefung", "titel": "Mündliche Zusatzprüfungen", "von": "2027-06-18",
+        {"art": "praktisch", "titel": "Anmeldeschluss für Sporteignungsprüfung", "von": "2027-06-01", "schultag": true},
+        {"art": "zusatzpruefung", "titel": "Mündliche Zusatzprüfungen", "von": "2027-06-14", "bis": "2027-06-18",
             "beschreibung": "Bis spätestens Freitag, 18. Juni 2027 abzuschließen; erst nach Bekanntgabe der Ergebnisse der fünf Abiturprüfungsfächer. Die genauen Termine setzt der Prüfungsausschuss fest (BayMBl. 2025 Nr. 354, Nr. 1.4)."},
+        {"art": "sonderpruefung", "titel": "Endgültige Meldung für BayEFG-Prüfung und Sonderprüfung Maximilianeum", "von": "2027-06-16", "schultag": true,
+            "beschreibung": "An die Ministerialbeauftragten; dazu Vorlage der Abiturprüfungsergebnisse nach Abschluss der mündlichen Zusatzprüfungen"},
+        {"art": "sonderpruefung", "titel": "BayEFG-Prüfungen bei den Ministerialbeauftragten", "von": "2027-06-21", "bis": "2027-07-02",
+            "beschreibung": "Gemäß Art. 5 BayEFG"},
         {"art": "entlassung", "titel": "Ausstellung und Aushändigung des Abiturzeugnisses", "von": "2027-06-25",
             "beschreibung": "Entlassung Abiturientinnen und Abiturienten (BayMBl. 2025 Nr. 354, Nr. 5)."},
+        {"art": "praktisch", "titel": "Sporteignungsprüfung (Haupttermin)", "von": "2027-07-02", "bis": "2027-07-03"},
+        {"art": "sonderpruefung", "titel": "Maximilianeumsprüfung", "von": "2027-07-12", "bis": "2027-07-16"},
         {"art": "vergabe", "titel": "Meldeschluss für zentrales Vergabeverfahren", "von": "2027-07-15", "schultag": true,
             "beschreibung": "Meldeschluss für in das zentrale Vergabeverfahren einbezogene Studiengänge"},
+        {"art": "praktisch", "titel": "Sporteignungsprüfung (Nachtermin)", "von": "2027-07-22", "bis": "2027-07-23"},
         {"art": "zeugnis_12", "titel": "Zeugnis AA 12/2", "von": "2027-07-30", "schultag": true}
     ]
 }
