@@ -60,8 +60,29 @@
                         <p class="text-amber-800 font-medium">⚠️ {{ $totalChanges }} Änderung(en) gefunden. Prüfen Sie die Details unten und bestätigen Sie den Import.</p>
                     </div>
                 @endif
+
+                <form action="{{ route('import.process') }}" method="POST" id="importForm">
+                    @csrf
+                    <input type="hidden" name="temp_path" value="{{ $tempPath }}">
+                    <input type="hidden" name="delimiter" value="{{ $delimiter }}">
+                    <input type="hidden" name="grade" value="{{ $grade }}">
+                    <input type="hidden" name="corrections" value="{}">
+                    {{-- KEIN clear_existing → reiner Update-Modus --}}
+                </form>
+                @if ($totalChanges > 0)
+                    <p class="text-sm text-gray-600 mt-4">
+                        Der Update-Import fügt neue Schüler und Prüfungen hinzu, aktualisiert geänderte Prüfer
+                        und entfernt Prüfungen, die nicht mehr in der CSV stehen. Bestehende Schüler ohne
+                        CSV-Eintrag bleiben unverändert.
+                    </p>
+                @endif
             </div>
 
+            <x-import-leiste form="importForm" :abbrechen-url="route('import.form')"
+                             :anzahl="$totalChanges === 1 ? '1 Änderung' : $totalChanges . ' Änderungen'"
+                             :gesperrt="$totalChanges === 0 ? 'Es gibt nichts zu ändern.' : null">
+                Jahrgangsstufe Q{{ $grade }}
+            </x-import-leiste>
 
             {{-- Neue Schüler --}}
             @if (count($diff['new_students']) > 0)
@@ -266,46 +287,6 @@
                 </div>
             </div>
             @endif
-
-
-            {{-- Aktions-Buttons --}}
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-                    @if ($totalChanges > 0)
-                        <h3 class="text-lg font-semibold mb-4">Änderungen übernehmen</h3>
-                        <p class="text-sm text-gray-600 mb-4">
-                            Der Update-Import fügt neue Schüler und Prüfungen hinzu, aktualisiert geänderte Prüfer
-                            und entfernt Prüfungen, die nicht mehr in der CSV stehen. Bestehende Schüler ohne
-                            CSV-Eintrag bleiben unverändert.
-                        </p>
-                        <form action="{{ route('import.process') }}" method="POST">
-                            @csrf
-                            <input type="hidden" name="temp_path" value="{{ $tempPath }}">
-                            <input type="hidden" name="delimiter" value="{{ $delimiter }}">
-                            <input type="hidden" name="grade" value="{{ $grade }}">
-                            <input type="hidden" name="corrections" value="{}">
-                            {{-- KEIN clear_existing → reiner Update-Modus --}}
-                            <div class="flex justify-end space-x-3">
-                                <a href="{{ route('import.form') }}"
-                                   class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
-                                    Abbrechen
-                                </a>
-                                <button type="submit"
-                                        class="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 font-semibold">
-                                    ✅ Änderungen jetzt übernehmen
-                                </button>
-                            </div>
-                        </form>
-                    @else
-                        <div class="flex justify-end">
-                            <a href="{{ route('import.form') }}"
-                               class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
-                                Zurück
-                            </a>
-                        </div>
-                    @endif
-                </div>
-            </div>
 
         </div>
     </div>

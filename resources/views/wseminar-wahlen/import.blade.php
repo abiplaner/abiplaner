@@ -161,7 +161,7 @@
                                class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
                                 Abbrechen
                             </a>
-                            <button type="submit"
+                            <button type="submit" data-busy="Wird importiert …"
                                     class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
                                 Importieren
                             </button>

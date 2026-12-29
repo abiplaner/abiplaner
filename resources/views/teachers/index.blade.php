@@ -36,34 +36,6 @@
             
             {{-- Die Erfolgsmeldung gibt bereits layouts/app.blade.php aus; hier stand sie ein zweites Mal (28.08.2026). --}}
 
-
-            {{-- Stundenplan Import Info --}}
-            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-                <div class="flex items-start">
-                    <svg class="w-6 h-6 mr-3 text-blue-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
-                    </svg>
-                    <div class="flex-1">
-                        <h3 class="text-lg font-semibold text-blue-900 mb-2">Kombinierter Import: Stundenplan & Lehrerdaten</h3>
-                        <p class="text-sm text-blue-800 mb-3">
-                            Importieren Sie gleichzeitig den <strong>Untis-Stundenplan</strong> und die <strong>ASV-Lehrerdaten</strong>. 
-                            Die Daten werden automatisch abgeglichen, um eine hohe Datenqualität sicherzustellen.
-                        </p>
-                        <ul class="text-sm text-blue-700 list-disc list-inside mb-3 space-y-1">
-                            <li>Vervollständigung der Lehrernamen aus ASV</li>
-                            <li>Abgleich von Kürzeln zwischen beiden Systemen</li>
-                            <li>Automatische Erkennung von Unstimmigkeiten</li>
-                        </ul>
-                        <a href="{{ route('timetable.upload') }}" class="inline-flex items-center px-4 py-2 bg-blue-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-blue-700">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
-                            </svg>
-                            Kombinierter Import starten →
-                        </a>
-                    </div>
-                </div>
-            </div>
-
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 bg-white border-b border-gray-200">
                     

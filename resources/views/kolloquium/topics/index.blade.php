@@ -43,7 +43,7 @@
                                       file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700
                                       hover:file:bg-indigo-100 dark:file:bg-indigo-900/40 dark:file:text-indigo-300">
 
-                        <button type="submit"
+                        <button type="submit" data-busy="Datei wird gelesen …"
                                 class="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700
                                        text-white text-sm font-semibold rounded-lg shadow transition whitespace-nowrap">
                             Vorschau anzeigen

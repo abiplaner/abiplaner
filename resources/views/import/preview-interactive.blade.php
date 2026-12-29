@@ -76,6 +76,82 @@
                 </div>
             </div>
 
+            {{-- Import-Formular: über der Tabelle, damit Stufe und Löschoption nicht zu übersehen sind --}}
+            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+                <div class="p-6">
+                    <form id="importForm"
+                          action="{{ route('import.process') }}" 
+                          method="POST" 
+                          @submit="submitImport($event)"
+                          class="space-y-4">
+                        @csrf
+                        
+                        <input type="hidden" name="temp_path" value="{{ $tempPath }}">
+                        <input type="hidden" name="delimiter" value="{{ $delimiter }}">
+                        <input type="hidden" name="corrections" x-model="correctionsJson">
+                        
+                        <div class="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="flex items-center">
+                                    <svg class="w-5 h-5 text-blue-600 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                                    </svg>
+                                    <label for="grade_select" class="text-sm font-medium text-blue-900 mr-2">
+                                        Jahrgangsstufe für diesen Import:
+                                    </label>
+                                    <select name="grade" id="grade_select" x-model="stufe"
+                                            class="rounded-md border-blue-300 text-sm font-semibold text-blue-900 bg-white focus:border-blue-500 focus:ring-blue-500 py-1">
+                                        <option value="13" {{ $grade === '13' ? 'selected' : '' }}>Q13 (13. Klasse)</option>
+                                        <option value="12" {{ $grade === '12' ? 'selected' : '' }}>Q12 (12. Klasse)</option>
+                                        <option value="11" {{ $grade === '11' ? 'selected' : '' }}>Q11 (11. Klasse)</option>
+                                    </select>
+                                </div>
+                                @if(!empty($gradeAutoDetected))
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                                        ⚡ Automatisch anhand der Kurscodes (Q{{ $grade }}) erkannt
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="text-xs text-blue-700 mt-1.5 ml-7">
+                                Beim Import werden nur Schüler dieser Jahrgangsstufe aktualisiert/ersetzt. Schüler, Kurse und Absenzen der anderen Jahrgangsstufe bleiben vollständig erhalten.
+                            </p>
+                            <p class="text-xs text-blue-700 mt-1 ml-7">
+                                Kurse der Q12 beginnen mit „1“, Kurse der Q13 mit „2“, jahrgangsübergreifende mit „3“. Passt die Datei nicht zur gewählten Stufe, lehnt der Import sie ab.
+                            </p>
+                            @if(!empty($fremdeKurse))
+                                <p class="text-sm text-red-700 bg-red-50 border border-red-300 rounded px-3 py-2 mt-2 ml-7">
+                                    {{ $fremdeKurseMeldung }}
+                                </p>
+                            @endif
+                        </div>
+                        
+                        <div class="flex items-center">
+                            <input type="checkbox" 
+                                   name="clear_existing" 
+                                   id="clear_existing" 
+                                   value="1"
+                                   checked
+                                   class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                            <label for="clear_existing" class="ml-2 block text-sm text-gray-700">
+                                Alte Schüler und Kurse der Jahrgangsstufe Q<span x-text="stufe">{{ $grade }}</span> löschen (empfohlen)
+                            </label>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <x-import-leiste form="importForm" :abbrechen-url="route('import.form')">
+                {{ $examPeriod->name }}, Jahrgangsstufe Q<span x-text="stufe">{{ $grade }}</span>
+                <x-slot:knopf>
+                    <p id="importForm-grund" class="text-sm text-red-700" x-show="sperrgrund" x-text="sperrgrund" x-cloak></p>
+                    <button type="submit" form="importForm" data-busy="Wird importiert …"
+                            :disabled="sperrgrund !== ''" aria-describedby="importForm-grund"
+                            class="px-6 py-2 bg-green-600 text-white font-semibold rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                        Importieren (<span x-text="validStudents"></span> Schüler)
+                    </button>
+                </x-slot:knopf>
+            </x-import-leiste>
+
             {{-- Korrektur-Mappings Übersicht --}}
             <div x-show="Object.keys(corrections).length > 0" class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">
@@ -273,84 +349,6 @@
                 </div>
             </div>
 
-            {{-- Import-Formular --}}
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-                    <form x-ref="importForm"
-                          action="{{ route('import.process') }}" 
-                          method="POST" 
-                          @submit.prevent="submitImport()"
-                          class="space-y-4">
-                        @csrf
-                        
-                        <input type="hidden" name="temp_path" value="{{ $tempPath }}">
-                        <input type="hidden" name="delimiter" value="{{ $delimiter }}">
-                        <input type="hidden" name="corrections" x-model="correctionsJson">
-                        
-                        <div class="mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                            <div class="flex flex-wrap items-center justify-between gap-3">
-                                <div class="flex items-center">
-                                    <svg class="w-5 h-5 text-blue-600 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                                    </svg>
-                                    <label for="grade_select" class="text-sm font-medium text-blue-900 mr-2">
-                                        Jahrgangsstufe für diesen Import:
-                                    </label>
-                                    <select name="grade" id="grade_select"
-                                            class="rounded-md border-blue-300 text-sm font-semibold text-blue-900 bg-white focus:border-blue-500 focus:ring-blue-500 py-1">
-                                        <option value="13" {{ $grade === '13' ? 'selected' : '' }}>Q13 (13. Klasse)</option>
-                                        <option value="12" {{ $grade === '12' ? 'selected' : '' }}>Q12 (12. Klasse)</option>
-                                        <option value="11" {{ $grade === '11' ? 'selected' : '' }}>Q11 (11. Klasse)</option>
-                                    </select>
-                                </div>
-                                @if(!empty($gradeAutoDetected))
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
-                                        ⚡ Automatisch anhand der Kurscodes (Q{{ $grade }}) erkannt
-                                    </span>
-                                @endif
-                            </div>
-                            <p class="text-xs text-blue-700 mt-1.5 ml-7">
-                                Beim Import werden nur Schüler dieser Jahrgangsstufe aktualisiert/ersetzt. Schüler, Kurse und Absenzen der anderen Jahrgangsstufe bleiben vollständig erhalten.
-                            </p>
-                            <p class="text-xs text-blue-700 mt-1 ml-7">
-                                Kurse der Q12 beginnen mit „1“, Kurse der Q13 mit „2“, jahrgangsübergreifende mit „3“. Passt die Datei nicht zur gewählten Stufe, lehnt der Import sie ab.
-                            </p>
-                            @if(!empty($fremdeKurse))
-                                <p class="text-sm text-red-700 bg-red-50 border border-red-300 rounded px-3 py-2 mt-2 ml-7">
-                                    {{ $fremdeKurseMeldung }}
-                                </p>
-                            @endif
-                        </div>
-                        
-                        <div class="flex items-center">
-                            <input type="checkbox" 
-                                   name="clear_existing" 
-                                   id="clear_existing" 
-                                   value="1"
-                                   checked
-                                   class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
-                            <label for="clear_existing" class="ml-2 block text-sm text-gray-700">
-                                Alte Schüler und Kurse der Jahrgangsstufe Q{{ $grade }} löschen (empfohlen)
-                            </label>
-                        </div>
-
-                        <div class="flex justify-between">
-                            <a href="{{ route('import.form') }}" 
-                               class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
-                                Zurück zum Upload
-                            </a>
-                            
-                            <button type="submit" 
-                                    :disabled="errorCount > 0"
-                                    :class="errorCount === 0 ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-400 cursor-not-allowed'"
-                                    class="px-6 py-2 text-white rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2"
-                                    x-text="errorCount === 0 ? '✅ Import durchführen' : '❌ Import nicht möglich'">
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
         </div>
     </div>
 
@@ -366,7 +364,28 @@
                 currentExamType: null,
                 currentStudentIndex: null,
                 selectedTeacher: '',
-                
+                stufe: @json((string) $grade),
+                erkannteStufe: @json((string) $grade),
+                fremdeKurse: @json(!empty($fremdeKurse)),
+
+                // Warum der Import gerade nicht geht; leer, wenn er geht.
+                get sperrgrund() {
+                    if (this.errorCount > 0) {
+                        return this.errorCount === 1
+                            ? 'Bitte zuerst das rot markierte Feld korrigieren.'
+                            : `Bitte zuerst die ${this.errorCount} rot markierten Felder korrigieren.`;
+                    }
+                    // Nur für die geprüfte Stufe bekannt; bei einer anderen Wahl
+                    // entscheidet der Import selbst.
+                    if (this.fremdeKurse && this.stufe === this.erkannteStufe) {
+                        return 'Die Kurse der Datei passen nicht zur gewählten Jahrgangsstufe.';
+                    }
+                    if (this.validStudents === 0) {
+                        return 'Die Datei enthält keinen Schüler, der sich importieren lässt.';
+                    }
+                    return '';
+                },
+
                 get totalStudents() {
                     return this.students.length;
                 },
@@ -485,14 +504,12 @@
                     delete this.corrections[key];
                 },
                 
-                submitImport() {
-                    if (this.errorCount > 0) {
-                        alert('Bitte korrigieren Sie alle Fehler vor dem Import!');
-                        return;
-                    }
-                    
-                    if (confirm(`Möchten Sie die ${this.totalStudents} Schüler jetzt importieren?`)) {
-                        this.$refs.importForm.submit();
+                // Abgeschickt wird vom Browser selbst: So sieht actions.js das
+                // Absenden, sperrt den Knopf und zeigt den Wartetext.
+                submitImport(ereignis) {
+                    if (this.sperrgrund !== ''
+                        || !confirm(`Möchten Sie die ${this.validStudents} Schüler jetzt importieren?`)) {
+                        ereignis.preventDefault();
                     }
                 }
             }

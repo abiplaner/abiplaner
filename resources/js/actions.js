@@ -22,14 +22,109 @@
  *   data-modal-toggle="id" schaltet um (jeweils über die Klasse `hidden`)
  *   data-submit-parent     an <a> → schickt statt der Verlinkung das
  *                          umgebende Formular ab (Abmelden, Zeitraumwechsel)
+ *   data-busy="Text"       an einem Absendeknopf (oder [data-submit]) → nach dem
+ *                          Klick sind die Knöpfe des Formulars gesperrt und
+ *                          dieser zeigt den Wartetext; ein zweites Absenden
+ *                          fällt weg
+ *   data-busy-download     zusätzlich, wenn die Antwort ein Download ist: Die
+ *                          Seite bleibt dann stehen, der Knopf wird wieder frei
+ *   data-download-hinweis="Dateiname"  an einem Download-Link → meldet sofort,
+ *                          dass die Datei geladen wird
  */
+
+// Formulare, die gerade abgeschickt sind: Formular → Funktion zum Freigeben.
+const abgeschickt = new Map();
+
+function sperren(formular, knopf) {
+    if (!knopf?.dataset.busy) {
+        return;
+    }
+
+    // Erst nach dem Absenden sperren: Ein gesperrter Knopf schickt weder sein
+    // name/value noch seine formaction mit.
+    const uhr = setTimeout(() => {
+        const knoepfe = [...formular.elements].filter((feld) => feld.type === 'submit');
+        if (!knoepfe.includes(knopf)) {
+            knoepfe.push(knopf);
+        }
+        const vorher = knoepfe.map((feld) => [feld, feld.disabled]);
+        const inhalt = [...knopf.childNodes];
+
+        knoepfe.forEach((feld) => { feld.disabled = true; });
+        knopf.setAttribute('aria-busy', 'true');
+
+        const kreis = document.createElement('span');
+        kreis.className = 'inline-block h-4 w-4 mr-2 align-[-2px] rounded-full border-2 border-current border-t-transparent animate-spin';
+        kreis.setAttribute('aria-hidden', 'true');
+        knopf.replaceChildren(kreis, knopf.dataset.busy);
+
+        abgeschickt.set(formular, () => {
+            vorher.forEach(([feld, gesperrt]) => { feld.disabled = gesperrt; });
+            knopf.removeAttribute('aria-busy');
+            knopf.replaceChildren(...inhalt);
+        });
+    }, 0);
+
+    abgeschickt.set(formular, () => clearTimeout(uhr));
+
+    if ('busyDownload' in knopf.dataset) {
+        setTimeout(() => freigeben(formular), 4000);
+    }
+}
+
+function freigeben(formular) {
+    abgeschickt.get(formular)?.();
+    abgeschickt.delete(formular);
+}
+
+// Zurück-Taste: Der Browser zeigt die Seite, wie sie beim Verlassen war.
+window.addEventListener('pageshow', () => {
+    [...abgeschickt.keys()].forEach(freigeben);
+});
+
+// Download-Links: Ein Download ändert die Seite nicht, ohne Hinweis wirkt der
+// Klick wirkungslos.
+let hinweisUhr = null;
+
+document.addEventListener('click', (ereignis) => {
+    const link = ereignis.target.closest('[data-download-hinweis]');
+
+    if (!link) {
+        return;
+    }
+
+    let hinweis = document.getElementById('download-hinweis');
+    if (!hinweis) {
+        hinweis = document.createElement('div');
+        hinweis.id = 'download-hinweis';
+        hinweis.setAttribute('role', 'status');
+        hinweis.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-md px-5 py-3 rounded-lg bg-gray-900 text-white text-sm shadow-lg';
+        document.body.append(hinweis);
+    }
+    hinweis.textContent = `„${link.dataset.downloadHinweis}“ wird heruntergeladen. Sie finden die Datei im Ordner „Downloads“.`;
+
+    clearTimeout(hinweisUhr);
+    hinweisUhr = setTimeout(() => hinweis.remove(), 6000);
+});
 
 // Formulare: die Frage hängt am <form> selbst.
 document.addEventListener('submit', (ereignis) => {
+    // Doppelklick: Das Formular ist schon unterwegs.
+    if (abgeschickt.has(ereignis.target)) {
+        ereignis.preventDefault();
+
+        return;
+    }
+
     const traeger = ereignis.target.closest('[data-confirm]');
 
     if (traeger && !window.confirm(traeger.dataset.confirm)) {
         ereignis.preventDefault();
+    }
+
+    // Auch die Seite selbst kann abgelehnt haben (eigener submit-Handler).
+    if (!ereignis.defaultPrevented) {
+        sperren(ereignis.target, ereignis.submitter);
     }
 });
 
@@ -57,7 +152,14 @@ document.addEventListener('click', (ereignis) => {
 
     if (traeger.dataset.submit) {
         ereignis.preventDefault();
-        document.getElementById(traeger.dataset.submit)?.submit();
+
+        const formular = document.getElementById(traeger.dataset.submit);
+
+        // submit() löst kein submit-Ereignis aus, deshalb hier sperren.
+        if (formular && !abgeschickt.has(formular)) {
+            formular.submit();
+            sperren(formular, traeger);
+        }
     }
 });
 

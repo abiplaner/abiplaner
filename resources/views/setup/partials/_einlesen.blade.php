@@ -31,6 +31,7 @@
             <a href="{{ route('setup.imports') }}#{{ $item['guide'] }}"
                class="text-xs font-medium text-indigo-600 hover:text-indigo-800">Anleitung</a>
             <a href="{{ route('setup.imports.template', $item['guide']) }}"
+               data-download-hinweis="{{ app(\App\Services\ImportLeitfadenService::class)->fuer($item['guide'])['dateiname'] ?? 'Vorlage' }}"
                class="text-xs font-medium text-indigo-600 hover:text-indigo-800">Vorlage</a>
         @endif
         @if ($item['route'] && \Illuminate\Support\Facades\Route::has($item['route']))

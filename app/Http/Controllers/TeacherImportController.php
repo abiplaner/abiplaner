@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ImportAbschlussService;
 use App\Services\ImportService;
+use App\Support\Importablage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +22,8 @@ use Illuminate\Support\Facades\DB;
 class TeacherImportController extends Controller
 {
     public function __construct(
-        private ImportService $importService
+        private ImportService $importService,
+        private ImportAbschlussService $abschluss,
     ) {}
 
     /**
@@ -36,7 +39,7 @@ class TeacherImportController extends Controller
         $schoolId = auth()->user()->school_id;
 
         try {
-            $tempPath = $this->storeTempFile($request->file('file'));
+            $tempPath = Importablage::ablegen($request->file('file'), Importablage::LEHRKRAEFTE);
             $preview  = $this->importService->previewTeachersFromCsv($schoolId, $request->file('file')->getRealPath());
 
             // Nur echte Änderungen: neu, update mit Änderungen, Deaktivierungsvorschläge
@@ -82,12 +85,7 @@ class TeacherImportController extends Controller
 
         try {
             $preview  = $this->importService->previewTeachersFromCsv($schoolId, $request->file('file')->getRealPath());
-            $tempPath = $this->storeTempFile($request->file('file'));
-
-            \Log::info('Lehrer-Vorschau-Datei gespeichert', [
-                'temp_path'   => $tempPath,
-                'file_exists' => file_exists(storage_path('app/' . $tempPath)),
-            ]);
+            $tempPath = Importablage::ablegen($request->file('file'), Importablage::LEHRKRAEFTE);
 
             // Deaktivierungsvorschläge getrennt von den CSV-Zeilen anzeigen
             // (eigene Checkbox-Semantik: bestätigen statt ignorieren)
@@ -120,24 +118,26 @@ class TeacherImportController extends Controller
             'deactivate.*' => 'string',
         ]);
 
-        $filePath   = storage_path('app/' . $request->input('temp_path'));
+        $tempPath   = (string) $request->input('temp_path');
+        $filePath   = Importablage::pfad($tempPath, Importablage::LEHRKRAEFTE);
         $ignored    = $request->input('ignored', []);
         $deactivate = $request->input('deactivate', []);
         $schoolId   = auth()->user()->school_id;
 
         \Log::info('Lehrer-Import gestartet', [
-            'temp_path'        => $request->input('temp_path'),
-            'file_path'        => $filePath,
-            'exists'           => file_exists($filePath),
+            'temp_path'        => $tempPath,
+            'exists'           => $filePath !== null,
             'ignored_count'    => count($ignored),
             'deactivate_count' => count($deactivate),
         ]);
 
-        if (!file_exists($filePath)) {
-            \Log::error('Lehrer-Import-Datei nicht gefunden!', ['path' => $filePath]);
+        if ($filePath === null) {
+            \Log::error('Lehrer-Import-Datei nicht gefunden!', ['temp_path' => $tempPath]);
             return redirect()->route('teachers.import.form')
-                ->withErrors(['error' => "Temporaere Datei nicht gefunden. Bitte CSV erneut hochladen."]);
+                ->withErrors(['error' => 'Die hochgeladene Datei ist nicht mehr vorhanden. Bitte laden Sie die CSV-Datei erneut hoch.']);
         }
+
+        $einrichtungOffen = $this->abschluss->einrichtungOffen();
 
         try {
             DB::beginTransaction();
@@ -146,7 +146,7 @@ class TeacherImportController extends Controller
 
             DB::commit();
 
-            @unlink($filePath);
+            Importablage::loeschen($tempPath, Importablage::LEHRKRAEFTE);
 
             $successMessage = "Lehrer-Import erfolgreich abgeschlossen!\n\n";
             $successMessage .= "Neu: {$result['imported']}\n";
@@ -164,7 +164,7 @@ class TeacherImportController extends Controller
 
             \Log::info('Lehrer-Import erfolgreich!', ['result' => $result]);
 
-            return redirect()->route('teachers.index')->with('success', $successMessage);
+            return $this->abschluss->weiter($einrichtungOffen, 'teachers.index', $successMessage);
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -177,24 +177,5 @@ class TeacherImportController extends Controller
             return redirect()->route('teachers.import.form')
                 ->withErrors(['error' => 'Fehler beim Import: ' . $e->getMessage()]);
         }
-    }
-
-    // =========================================================================
-    // Private Hilfsmethoden
-    // =========================================================================
-
-    private function storeTempFile(\Illuminate\Http\UploadedFile $file): string
-    {
-        $fileName = 'teacher_import_' . time() . '_' . uniqid() . '.csv';
-        $tempDir  = storage_path('app/temp');
-        $fullPath = $tempDir . '/' . $fileName;
-
-        if (!is_dir($tempDir)) {
-            mkdir($tempDir, 0750, true);
-        }
-
-        copy($file->getRealPath(), $fullPath);
-
-        return 'temp/' . $fileName;
     }
 }

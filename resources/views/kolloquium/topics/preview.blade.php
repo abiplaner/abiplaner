@@ -141,7 +141,7 @@
                            class="text-sm text-gray-600 dark:text-gray-400 hover:underline">
                             Abbrechen
                         </a>
-                        <button type="submit"
+                        <button type="submit" data-busy="Wird importiert …"
                                 @disabled($preview['matched_count'] === 0)
                                 class="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700
                                        disabled:bg-gray-400 disabled:cursor-not-allowed

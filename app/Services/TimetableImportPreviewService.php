@@ -16,7 +16,7 @@ class TimetableImportPreviewService
 
     private array $teacherCache = [];
     private array $teacherNameCache = []; // shortcode → "Vorname Nachname"
-    private array $teacherDetailsFromASV = []; // Teacher details from Lehrbefähigung file
+    private array $teacherDetailsFromASV = []; // Angaben aus der Datei „Lehrkräfte aus ASV“
     private array $issues = [];
 
     public function __construct()
@@ -35,8 +35,9 @@ class TimetableImportPreviewService
     }
 
     /**
-     * Parse Lehrbefähigung (ASV) file to get teacher details
-     * These are enrichment data - the timetable is the source of truth!
+     * Liest die Datei „Lehrkräfte aus ASV“ — dieselbe wie beim Lehrkräfte-Import.
+     * Sie ergänzt nur Namen und Angaben; welche Lehrkräfte übernommen werden,
+     * bestimmt der Stundenplan.
      */
     public function parseTeacherDetails(string $filePath): array
     {
@@ -406,9 +407,9 @@ class TimetableImportPreviewService
                 } else {
                     // No ASV data - show warning
                     $teacherName = null;
-                    $issues[] = "Lehrer '$teacherCode' nicht in Lehrbefähigung-Datei (Name fehlt)";
+                    $issues[] = "Unbekannte Lehrkraft '$teacherCode' (Name fehlt)";
                     $status = 'warning';
-                    $this->addIssue('warning', $lineNumber, "Lehrer '$teacherCode' nicht in ASV-Daten gefunden", $teacherCode);
+                    $this->addIssue('warning', $lineNumber, "Unbekannte Lehrkraft '$teacherCode' im Stundenplan", $teacherCode);
                 }
             }
         }

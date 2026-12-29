@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                Lehrer-Import: Vorschau
+                Lehrkräfte aus ASV: Vorschau
             </h2>
             <a href="{{ route('teachers.index') }}" class="text-blue-600 hover:text-blue-800 flex items-center">
                 <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -14,8 +14,8 @@
     </x-slot>
 
     <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg mb-6">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900 dark:text-gray-100">
                     
                     <!-- Statistik-Karten -->
@@ -66,6 +66,28 @@
                     </div>
                     @endif
 
+                </div>
+            </div>
+
+            @php
+                $anzahlLehrkraefte = count($csvTeachers);
+            @endphp
+            <x-import-leiste form="importForm" :abbrechen-url="route('teachers.import.form')">
+                <span id="selectedCount">0</span> zum Ignorieren markiert
+                <x-slot:knopf>
+                    <p id="importForm-grund" class="text-sm text-red-700 {{ $anzahlLehrkraefte === 0 ? '' : 'hidden' }}">
+                        {{ $anzahlLehrkraefte === 0 ? 'Die Datei enthält keine Lehrkraft.' : 'Alle Lehrkräfte sind zum Ignorieren markiert.' }}
+                    </p>
+                    <button type="submit" form="importForm" id="importKnopf" data-busy="Wird importiert …"
+                            aria-describedby="importForm-grund" @disabled($anzahlLehrkraefte === 0)
+                            class="px-6 py-2 bg-green-600 text-white font-semibold rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                        Importieren (<span id="importAnzahl">{{ $anzahlLehrkraefte }}</span> Lehrkräfte)
+                    </button>
+                </x-slot:knopf>
+            </x-import-leiste>
+
+            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
+                <div class="p-6 text-gray-900 dark:text-gray-100">
                     <!-- Kompakte Tabelle -->
                     <form action="{{ route('teachers.import') }}" method="POST" id="importForm">
                         @csrf
@@ -242,29 +264,6 @@
                             </div>
                         </div>
                         @endif
-                        
-                        <!-- Aktionen -->
-                        <div class="mt-6 flex justify-between items-center">
-                            <div class="text-sm text-gray-600 dark:text-gray-400">
-                                <span id="selectedCount">0</span> Lehrer zum Ignorieren ausgewählt
-                            </div>
-                            
-                            <div class="flex gap-3">
-                                <a href="{{ route('teachers.import.form') }}" 
-                                   class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 transition">
-                                    Abbrechen
-                                </a>
-                                
-                                <button type="submit" 
-                                        class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition flex items-center shadow-lg">
-                                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
-                                              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
-                                    </svg>
-                                    Freigeben & Importieren
-                                </button>
-                            </div>
-                        </div>
                     </form>
                 </div>
             </div>
@@ -285,6 +284,15 @@
         function updateSelectedCount() {
             const checkboxes = document.querySelectorAll('.teacher-checkbox:checked');
             document.getElementById('selectedCount').textContent = checkboxes.length;
+
+            // Der Knopf nennt, was wirklich importiert wird. Markierte
+            // Deaktivierungen sind auch ohne Lehrkräfte ein Import.
+            const alle = document.querySelectorAll('.teacher-checkbox').length;
+            const uebrig = alle - checkboxes.length;
+            const nichts = uebrig === 0 && document.querySelectorAll('.deactivate-checkbox:checked').length === 0;
+            document.getElementById('importAnzahl').textContent = uebrig;
+            document.getElementById('importKnopf').disabled = alle === 0 || nichts;
+            document.getElementById('importForm-grund').classList.toggle('hidden', alle > 0 && !nichts);
         }
 
         // Event Listener für einzelne Checkboxen
@@ -309,7 +317,11 @@
                 document.querySelectorAll('.deactivate-checkbox').forEach(checkbox => {
                     checkbox.checked = this.checked;
                 });
+                updateSelectedCount();
             });
         }
+        document.querySelectorAll('.deactivate-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', updateSelectedCount);
+        });
     </script>
 </x-app-layout>

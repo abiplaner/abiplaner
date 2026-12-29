@@ -4,9 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Services\CurrentExamPeriodService;
 use App\Services\ActivityLogger;
+use App\Services\ImportAbschlussService;
 use App\Services\SimpleRosterImportService;
+use App\Support\Importablage;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 
 /**
  * Einfacher Jahrgangsliste-Import (nur Nachname;Vorname, ohne Kurse) —
@@ -16,7 +17,8 @@ use Illuminate\Http\UploadedFile;
 class SimpleRosterImportController extends Controller
 {
     public function __construct(
-        private SimpleRosterImportService $importService
+        private SimpleRosterImportService $importService,
+        private ImportAbschlussService $abschluss,
     ) {}
 
     public function preview(Request $request)
@@ -32,8 +34,8 @@ class SimpleRosterImportController extends Controller
         ]);
 
         try {
-            $tempPath = $this->storeTempFile($request->file('file'));
-            $filePath = storage_path('app/' . $tempPath);
+            $tempPath = Importablage::ablegen($request->file('file'), Importablage::JAHRGANGSLISTE);
+            $filePath = (string) Importablage::pfad($tempPath, Importablage::JAHRGANGSLISTE);
 
             $preview = $this->importService->parsePreview($filePath, $examPeriod, $request->input('grade'));
 
@@ -61,14 +63,17 @@ class SimpleRosterImportController extends Controller
             'grade' => 'required|in:11,12,13',
         ]);
 
-        $filePath = storage_path('app/' . $request->input('temp_path'));
-        if (!file_exists($filePath)) {
-            return back()->withErrors(['error' => 'Temporäre Datei nicht gefunden. Bitte CSV erneut hochladen.']);
+        $tempPath = (string) $request->input('temp_path');
+        $filePath = Importablage::pfad($tempPath, Importablage::JAHRGANGSLISTE);
+        if ($filePath === null) {
+            return back()->withErrors(['error' => 'Die hochgeladene Datei ist nicht mehr vorhanden. Bitte laden Sie die CSV-Datei erneut hoch.']);
         }
+
+        $einrichtungOffen = $this->abschluss->einrichtungOffen();
 
         try {
             $result = $this->importService->import($filePath, $examPeriod, $request->input('grade'));
-            @unlink($filePath);
+            Importablage::loeschen($tempPath, Importablage::JAHRGANGSLISTE);
 
             ActivityLogger::log(
                 'students_roster_imported',
@@ -77,27 +82,13 @@ class SimpleRosterImportController extends Controller
                 "Jahrgangsliste-Import (Jahrgangsstufe {$request->input('grade')}): {$result['created']} neu, {$result['skipped']} übersprungen (bereits vorhanden)"
             );
 
-            return redirect()->route('students.index')->with(
-                'success',
+            return $this->abschluss->weiter(
+                $einrichtungOffen,
+                'students.index',
                 "Jahrgangsliste importiert: {$result['created']} neue Schüler, {$result['skipped']} bereits vorhanden."
             );
         } catch (\Exception $e) {
             return back()->withErrors(['error' => 'Fehler beim Import: ' . $e->getMessage()]);
         }
-    }
-
-    private function storeTempFile(UploadedFile $file): string
-    {
-        $fileName = 'roster_import_' . time() . '_' . uniqid() . '.csv';
-        $tempDir = storage_path('app/temp');
-        $fullPath = $tempDir . '/' . $fileName;
-
-        if (!is_dir($tempDir)) {
-            mkdir($tempDir, 0750, true);
-        }
-
-        copy($file->getRealPath(), $fullPath);
-
-        return 'temp/' . $fileName;
     }
 }

@@ -18,17 +18,18 @@
                 </p>
             </div>
 
-            @if ($errors->any())
-                <div class="mb-4 bg-red-50 border-l-4 border-red-400 p-4 text-sm text-red-700">
-                    <ul class="list-disc list-inside">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
+            <form action="{{ route('import.simple-process') }}" method="POST" id="importForm">
+                @csrf
+                <input type="hidden" name="temp_path" value="{{ $tempPath }}">
+                <input type="hidden" name="grade" value="{{ $grade }}">
+            </form>
+            <x-import-leiste form="importForm" :abbrechen-url="route('import.form')"
+                             :anzahl="$preview['new_count'] . ' Schüler'"
+                             :gesperrt="count($preview['rows']) === 0 ? 'Die Datei enthält keinen Namen.' : null">
+                Jahrgangsstufe Q{{ $grade }}
+            </x-import-leiste>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mb-6">
+            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mt-6">
                 <table class="min-w-full text-sm">
                     <thead class="bg-gray-50">
                         <tr class="text-left text-gray-500">
@@ -48,20 +49,6 @@
                     </tbody>
                 </table>
             </div>
-
-            <form action="{{ route('import.simple-process') }}" method="POST">
-                @csrf
-                <input type="hidden" name="temp_path" value="{{ $tempPath }}">
-                <input type="hidden" name="grade" value="{{ $grade }}">
-                <div class="flex justify-end space-x-3">
-                    <a href="{{ route('import.form') }}" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
-                        Abbrechen
-                    </a>
-                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
-                        {{ $preview['new_count'] }} Schüler importieren
-                    </button>
-                </div>
-            </form>
         </div>
     </div>
 </x-app-layout>

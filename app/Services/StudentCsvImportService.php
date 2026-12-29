@@ -764,11 +764,11 @@ class StudentCsvImportService
     {
         $s   = $this->importStats;
         $msg = "Import erfolgreich abgeschlossen!\n\n";
-        $msg .= "Schueler: {$s['students_created']} neu erstellt";
+        $msg .= "Schüler: {$s['students_created']} neu erstellt";
         if ($s['students_updated'] > 0) {
             $msg .= ", {$s['students_updated']} aktualisiert";
         }
-        $msg .= "\nPruefungen: {$s['exams_created']} erstellt (S1, S2, S3, K1, K2)\n";
+        $msg .= "\nPrüfungen: {$s['exams_created']} erstellt (S1, S2, S3, K1, K2)\n";
 
         if ($s['courses_created'] > 0) {
             $msg .= "Kurse: {$s['courses_created']} neu angelegt";

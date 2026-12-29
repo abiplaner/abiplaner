@@ -79,7 +79,10 @@
                                     </svg>
                                 </div>
                                 <div class="ml-3">
-                                    <p class="text-sm text-green-700">{{ session('success') }}</p>
+                                    <p class="text-sm text-green-700 whitespace-pre-line">{{ session('success') }}</p>
+                                    @if (session('success_link'))
+                                        <a href="{{ session('success_link')['url'] }}" class="mt-2 inline-block text-sm font-semibold text-green-800 underline hover:text-green-900">{{ session('success_link')['text'] }}</a>
+                                    @endif
                                 </div>
                             </div>
                         </div>

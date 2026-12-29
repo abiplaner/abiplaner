@@ -17,7 +17,7 @@
 @if ($berichte !== [])
     @if ($variante === 'knopf')
         @foreach ($berichte as $bericht)
-            <a href="{{ route('setup.imports.asv-report', [$schluessel, $bericht['datei']]) }}"
+            <a href="{{ route('setup.imports.asv-report', [$schluessel, $bericht['datei']]) }}" data-download-hinweis="{{ $bericht['datei'] }}"
                class="inline-flex items-center px-4 py-2 bg-amber-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-amber-700">
                 ↓ ASV-Bericht (.bsbj)
             </a>
@@ -41,7 +41,7 @@
                                     <code class="font-mono font-semibold bg-amber-100 px-1.5 py-0.5 rounded">{{ $bericht['anzeigename'] }}</code>
                                     <span class="text-xs text-amber-800">— Bereich „{{ $bericht['bereich'] }}"</span>
                                 </span>
-                                <a href="{{ route('setup.imports.asv-report', [$schluessel, $bericht['datei']]) }}"
+                                <a href="{{ route('setup.imports.asv-report', [$schluessel, $bericht['datei']]) }}" data-download-hinweis="{{ $bericht['datei'] }}"
                                    class="inline-flex items-center px-4 py-2 bg-amber-600 text-white text-sm font-semibold rounded-md hover:bg-amber-700 shadow-sm whitespace-nowrap">
                                     ⬇️ Herunterladen
                                 </a>

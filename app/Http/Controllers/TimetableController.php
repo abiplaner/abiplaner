@@ -10,14 +10,15 @@ use App\Models\StudentExam;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TimetableEntry;
+use App\Services\ImportAbschlussService;
 use App\Services\KlausurenplanZeitraeumeService;
 use App\Services\TimetableImportPreviewService;
+use App\Support\Importablage;
 use App\Support\SchoolYear;
 use App\Services\TimetableImportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 class TimetableController extends Controller
 {
@@ -103,7 +104,10 @@ class TimetableController extends Controller
      */
     public function upload()
     {
-        return view('timetable.upload');
+        return view('timetable.upload', [
+            // Ohne den Platzhalter „EXTERN“: Er zählt nicht als eingelesen.
+            'lehrkraefteAnzahl' => Teacher::where('shortcode', '!=', 'EXTERN')->count(),
+        ]);
     }
 
     /**
@@ -123,28 +127,28 @@ class TimetableController extends Controller
         $schoolYear = $request->input('school_year') ?: SchoolYear::current();
         $onlyOberstufe = $request->boolean('only_oberstufe');
 
-        // Store files temporarily for preview
-        $timetablePath = $timetableFile->storeAs('temp', 'timetable_preview_' . uniqid() . '.txt');
-        $timetableFullPath = storage_path('app/' . $timetablePath);
-
+        $timetablePath = null;
         $teachersPath = null;
-        $teachersFullPath = null;
-        
-        if ($teachersFile) {
-            $teachersPath = $teachersFile->storeAs('temp', 'teachers_preview_' . uniqid() . '.csv');
-            $teachersFullPath = storage_path('app/' . $teachersPath);
-        }
 
         try {
+            $timetablePath = Importablage::ablegen($timetableFile, Importablage::STUNDENPLAN);
+            if ($teachersFile) {
+                $teachersPath = Importablage::ablegen($teachersFile, Importablage::STUNDENPLAN_LEHRKRAEFTE);
+            }
+
             $previewService = new TimetableImportPreviewService();
             
             // Parse ASV teacher details first if provided (for enrichment)
-            if ($teachersFullPath) {
-                $previewService->parseTeacherDetails($teachersFullPath);
+            if ($teachersPath) {
+                $previewService->parseTeacherDetails((string) Importablage::pfad($teachersPath, Importablage::STUNDENPLAN_LEHRKRAEFTE));
             }
             
             // Parse timetable - this defines which teachers are "active"
-            $previewData = $previewService->parseFile($timetableFullPath, $schoolYear, $onlyOberstufe);
+            $previewData = $previewService->parseFile(
+                (string) Importablage::pfad($timetablePath, Importablage::STUNDENPLAN),
+                $schoolYear,
+                $onlyOberstufe
+            );
 
             // Store preview data in session for later import
             session([
@@ -160,17 +164,14 @@ class TimetableController extends Controller
             return redirect()->route('timetable.preview.show');
 
         } catch (\Exception $e) {
-            // Clean up on error
-            if (Storage::exists($timetablePath)) {
-                Storage::delete($timetablePath);
-            }
-            if ($teachersPath && Storage::exists($teachersPath)) {
-                Storage::delete($teachersPath);
-            }
+            $this->importdateienLoeschen($timetablePath, $teachersPath);
+
+            // Der Wortlaut (mit Dateipfad) gehört ins Protokoll, nicht auf die Seite.
+            Log::error('[Import] Stundenplan-Vorschau fehlgeschlagen', ['exception' => $e]);
 
             return back()
                 ->withInput()
-                ->withErrors(['preview' => 'Vorschau fehlgeschlagen: ' . $e->getMessage()]);
+                ->withErrors(['preview' => 'Die Datei ließ sich nicht lesen. Bitte prüfen Sie, ob es der Stundenplan aus Untis (TXT oder CSV) ist, und laden Sie sie erneut hoch.']);
         }
     }
 
@@ -195,7 +196,7 @@ class TimetableController extends Controller
     /**
      * Confirm and execute import from preview
      */
-    public function confirmImport(Request $request)
+    public function confirmImport(Request $request, ImportAbschlussService $abschluss)
     {
         $request->validate([
             'truncate' => 'sometimes|boolean',
@@ -214,12 +215,11 @@ class TimetableController extends Controller
                 ->withErrors(['import' => 'Keine Vorschau-Daten gefunden. Bitte laden Sie die Datei erneut hoch.']);
         }
 
-        $timetablePath = storage_path('app/' . $previewSession['timetable_path']);
-        $teachersPath = $previewSession['teachers_path'] 
-            ? storage_path('app/' . $previewSession['teachers_path']) 
-            : null;
+        $timetablePath = $previewSession['timetable_path'];
+        $teachersPath = $previewSession['teachers_path'];
         $schoolYear = $previewSession['school_year'];
         $previewData = $previewSession['data'];
+        $einrichtungOffen = $abschluss->einrichtungOffen();
 
         try {
             $t0 = microtime(true);
@@ -380,13 +380,7 @@ class TimetableController extends Controller
                 Log::info('[Import] Subject-Sync fertig', ['count' => count($subjectSyncQueue), 'ms' => round((microtime(true)-$t0)*1000)]);
             }
 
-            // Clean up temp files
-            if ($timetablePath && file_exists($timetablePath)) {
-                unlink($timetablePath);
-            }
-            if ($teachersPath && file_exists($teachersPath)) {
-                unlink($teachersPath);
-            }
+            $this->importdateienLoeschen($timetablePath, $teachersPath);
             session()->forget('timetable_preview');
 
             // Klartext statt HTML. Die Flash-Meldung wird mit {{ }} ausgegeben
@@ -420,23 +414,21 @@ class TimetableController extends Controller
                 $teile[] = "{$written['without_teacher']} davon ohne Lehrerzuordnung";
             }
 
-            return redirect()
-                ->route('teachers.index')
-                ->with('success', 'Import abgeschlossen: ' . implode(', ', $teile) . '.');
+            return $abschluss->weiter(
+                $einrichtungOffen,
+                'teachers.index',
+                'Import abgeschlossen: ' . implode(', ', $teile) . '.'
+            );
 
         } catch (\Exception $e) {
             DB::rollBack();
             
-            // Clean up on error
-            if ($timetablePath && file_exists($timetablePath)) {
-                unlink($timetablePath);
-            }
-            if ($teachersPath && file_exists($teachersPath)) {
-                unlink($teachersPath);
-            }
+            Log::error('[Import] Stundenplan-Import fehlgeschlagen', ['exception' => $e]);
 
-            return back()
-                ->withErrors(['import' => 'Import fehlgeschlagen: ' . $e->getMessage()]);
+            // Vorschau und Dateien bleiben: Der Knopf lässt sich noch einmal drücken.
+            return redirect()
+                ->route('timetable.preview.show')
+                ->withErrors(['import' => 'Der Import ist fehlgeschlagen, es wurde nichts geändert. Bitte versuchen Sie es noch einmal oder laden Sie die Datei neu hoch.']);
         }
     }
 
@@ -447,18 +439,8 @@ class TimetableController extends Controller
     {
         $previewSession = session('timetable_preview');
         
-        if ($previewSession && isset($previewSession['timetable_path'])) {
-            $timetablePath = storage_path('app/' . $previewSession['timetable_path']);
-            if (file_exists($timetablePath)) {
-                unlink($timetablePath);
-            }
-        }
-        
-        if ($previewSession && isset($previewSession['teachers_path'])) {
-            $teachersPath = storage_path('app/' . $previewSession['teachers_path']);
-            if (file_exists($teachersPath)) {
-                unlink($teachersPath);
-            }
+        if ($previewSession) {
+            $this->importdateienLoeschen($previewSession['timetable_path'] ?? null, $previewSession['teachers_path'] ?? null);
         }
 
         session()->forget('timetable_preview');
@@ -466,6 +448,12 @@ class TimetableController extends Controller
         return redirect()
             ->route('timetable.upload')
             ->with('info', 'Import abgebrochen.');
+    }
+
+    private function importdateienLoeschen(?string $stundenplan, ?string $lehrkraefte): void
+    {
+        Importablage::loeschen($stundenplan, Importablage::STUNDENPLAN);
+        Importablage::loeschen($lehrkraefte, Importablage::STUNDENPLAN_LEHRKRAEFTE);
     }
 
     /**

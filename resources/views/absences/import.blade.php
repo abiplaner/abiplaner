@@ -21,15 +21,7 @@
                    oder fehlenden Treffern können Sie die Zuordnung in der Vorschau manuell festlegen.</p>
             </div>
 
-            @if ($errors->any())
-                <div class="mb-4 bg-red-50 border-l-4 border-red-400 p-4 text-sm text-red-700">
-                    <ul class="list-disc list-inside">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
+            {{-- Fehlermeldungen gibt bereits layouts/app.blade.php aus. --}}
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">
@@ -49,7 +41,7 @@
                                class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
                                 Abbrechen
                             </a>
-                            <button type="submit"
+                            <button type="submit" data-busy="Datei wird gelesen …"
                                     class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
                                 Vorschau anzeigen
                             </button>

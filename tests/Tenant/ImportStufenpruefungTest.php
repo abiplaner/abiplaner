@@ -108,8 +108,7 @@ class ImportStufenpruefungTest extends TenantTestCase
             'lastname' => 'Bestand',
         ]);
 
-        $name = 'temp/stufe_' . uniqid() . '.csv';
-        @mkdir(storage_path('app/temp'), 0750, true);
+        $name = \App\Support\Importablage::neuerName(\App\Support\Importablage::SCHUELER);
         copy($this->csv('2d1', '2m1', '2e1', '2g1', '2b1'), storage_path('app/' . $name));
         $this->dateien[] = storage_path('app/' . $name);
 

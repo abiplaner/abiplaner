@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Lehrer-Import: Änderungsvorschau
+                Lehrkräfte aus ASV: Änderungsvorschau
             </h2>
             <a href="{{ route('teachers.import.form') }}"
                class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
@@ -46,8 +46,28 @@
                         <p class="text-amber-800 font-medium">⚠️ {{ $totalChanges }} Änderung(en) gefunden. Prüfen Sie die Details und bestätigen Sie den Import.</p>
                     </div>
                 @endif
+
+                <form action="{{ route('teachers.import') }}" method="POST" id="teacherImportForm">
+                    @csrf
+                    <input type="hidden" name="temp_path" value="{{ $tempPath }}">
+                </form>
+                @if ($totalChanges > 0)
+                    <p class="text-sm text-gray-600 mt-4">
+                        Neue Lehrer werden angelegt, geänderte Felder aktualisiert, markierte Lehrkräfte deaktiviert.
+                        Nicht markierte und unveränderte Lehrkräfte bleiben unangetastet. Es wird nichts gelöscht.
+                    </p>
+                @endif
             </div>
 
+            {{-- Vorschläge zum Deaktivieren zählen nicht mit: Übernommen werden nur markierte. --}}
+            @php
+                $sichereAenderungen = count($newTeachers) + count($updatedTeachers);
+            @endphp
+            <x-import-leiste form="teacherImportForm" :abbrechen-url="route('teachers.import.form')"
+                             :anzahl="$sichereAenderungen === 1 ? '1 Lehrkraft' : $sichereAenderungen . ' Lehrkräfte'"
+                             :gesperrt="$totalChanges === 0 ? 'Es gibt nichts zu ändern.' : null">
+                {{ count($newTeachers) }} neu, {{ count($updatedTeachers) }} geändert
+            </x-import-leiste>
 
             {{-- Neue Lehrer --}}
             @if (count($newTeachers) > 0)
@@ -194,41 +214,6 @@
                 </div>
             </div>
             @endif
-
-
-            {{-- Aktionsbereich --}}
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-                    @if ($totalChanges > 0)
-                        <h3 class="text-lg font-semibold mb-3">Änderungen übernehmen</h3>
-                        <p class="text-sm text-gray-600 mb-4">
-                            Neue Lehrer werden angelegt, geänderte Felder aktualisiert, markierte Lehrkräfte deaktiviert.
-                            Nicht markierte und unveränderte Lehrkräfte bleiben unangetastet. Es wird nichts gelöscht.
-                        </p>
-                        <form action="{{ route('teachers.import') }}" method="POST" id="teacherImportForm">
-                            @csrf
-                            <input type="hidden" name="temp_path" value="{{ $tempPath }}">
-                            <div class="flex justify-end gap-3">
-                                <a href="{{ route('teachers.import.form') }}"
-                                   class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
-                                    Abbrechen
-                                </a>
-                                <button type="submit"
-                                        class="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 font-semibold">
-                                    ✅ Änderungen jetzt übernehmen
-                                </button>
-                            </div>
-                        </form>
-                    @else
-                        <div class="flex justify-end">
-                            <a href="{{ route('teachers.import.form') }}"
-                               class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">
-                                Zurück
-                            </a>
-                        </div>
-                    @endif
-                </div>
-            </div>
 
         </div>
     </div>

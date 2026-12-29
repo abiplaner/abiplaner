@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\ActivityLogger;
 use App\Services\AbsenceCsvImportService;
 use App\Models\Student;
+use App\Support\Importablage;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 
@@ -44,7 +45,7 @@ class AbsenceImportController extends Controller
 
         try {
             $tempPath = $this->storeMergedTempFiles($uploadedFiles);
-            $filePath = storage_path('app/' . $tempPath);
+            $filePath = (string) Importablage::pfad($tempPath, Importablage::ABSENZEN);
             $originalFilename = implode(', ', array_map(
                 fn (UploadedFile $f) => $f->getClientOriginalName(),
                 $uploadedFiles
@@ -77,11 +78,12 @@ class AbsenceImportController extends Controller
             'corrections' => 'sometimes|string',
         ]);
 
-        $filePath = storage_path('app/' . $request->input('temp_path'));
+        $tempPath = (string) $request->input('temp_path');
+        $filePath = Importablage::pfad($tempPath, Importablage::ABSENZEN);
         $corrections = json_decode($request->input('corrections', '{}'), true) ?? [];
 
-        if (!file_exists($filePath)) {
-            return back()->withErrors(['error' => 'Temporäre Datei nicht gefunden. Bitte CSV erneut hochladen.']);
+        if ($filePath === null) {
+            return back()->withErrors(['error' => 'Die hochgeladene Datei ist nicht mehr vorhanden. Bitte laden Sie die CSV-Datei erneut hoch.']);
         }
 
         try {
@@ -92,7 +94,7 @@ class AbsenceImportController extends Controller
                 auth()->id()
             );
 
-            @unlink($filePath);
+            Importablage::loeschen($tempPath, Importablage::ABSENZEN);
 
             ActivityLogger::log(
                 'absences_imported',
@@ -122,20 +124,13 @@ class AbsenceImportController extends Controller
      */
     private function storeMergedTempFiles(array $files): string
     {
-        $fileName = 'absence_import_' . time() . '_' . uniqid() . '.csv';
-        $tempDir = storage_path('app/temp');
-        $fullPath = $tempDir . '/' . $fileName;
-
-        if (!is_dir($tempDir)) {
-            mkdir($tempDir, 0750, true);
-        }
-
         if (count($files) === 1) {
-            copy($files[0]->getRealPath(), $fullPath);
-            return 'temp/' . $fileName;
+            return Importablage::ablegen($files[0], Importablage::ABSENZEN);
         }
 
-        $out = fopen($fullPath, 'w');
+        $tempPath = Importablage::neuerName(Importablage::ABSENZEN);
+
+        $out = fopen(storage_path('app/' . $tempPath), 'w');
         if ($out === false) {
             throw new \RuntimeException('Temporäre Importdatei konnte nicht angelegt werden.');
         }
@@ -166,6 +161,6 @@ class AbsenceImportController extends Controller
 
         fclose($out);
 
-        return 'temp/' . $fileName;
+        return $tempPath;
     }
 }

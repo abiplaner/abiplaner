@@ -2,9 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Http\Middleware\DesktopZugang;
+use App\Support\Importablage;
 use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -20,6 +23,8 @@ use Illuminate\Support\Facades\Schema;
  *      Hilfekapitel auffrischen (hilfe:einspielen lässt redigierte stehen)
  *      und die bayernweiten Termine abgleichen (termine:einspielen).
  *   5. Einmal täglich eine automatische Sicherung.
+ *   6. Liegen gebliebene Importdateien (Namen von Schülern!) entfernen.
+ *   7. Desktop-App, nur nach einem Update: alle Blade-Vorlagen übersetzen.
  *
  * Die Schule selbst legt der Einrichtungsassistent an.
  */
@@ -84,7 +89,61 @@ class Vorbereiten extends Command
             $this->call('abiplaner:sichern', ['--art' => 'auto', '--keep' => 14]);
         }
 
+        Importablage::aufraeumen();
+        $this->vorlagenUebersetzen();
+
         return self::SUCCESS;
+    }
+
+    /**
+     * Übersetzt alle Blade-Vorlagen, bevor der Webserver läuft.
+     *
+     * Sonst übersetzt sie der erste Aufruf jeder Seite. Kommen zwei Anfragen
+     * gleichzeitig, ersetzen beide dieselbe Datei; Windows verweigert das, solange
+     * die andere sie liest („Zugriff verweigert (code: 5)“) — ein 500er.
+     *
+     * Nur in der Desktop-App und nur bei einer neuen Programmversion: Der
+     * Schulserver ruft ohnehin `artisan optimize` auf (docker/schule/start.sh),
+     * in der Entwicklung sollen geänderte Vorlagen sofort wirken. Aus einer
+     * laufenden Seite heraus (Sicherung einspielen) darf es nicht laufen.
+     */
+    private function vorlagenUebersetzen(): void
+    {
+        if (! DesktopZugang::aktiv() || ! app()->runningInConsole()) {
+            return;
+        }
+
+        $merker = storage_path('framework/vorlagen-stand.txt');
+        $stand = $this->vorlagenStand();
+        if (is_file($merker) && file_get_contents($merker) === $stand) {
+            return;
+        }
+
+        $this->schritt('Seiten der neuen Version werden vorbereitet');
+        try {
+            if ($this->callSilently('view:cache') === self::SUCCESS) {
+                file_put_contents($merker, $stand);
+            }
+        } catch (\Throwable $e) {
+            // Kein Grund, den Start abzubrechen: Dann übersetzt wie bisher der
+            // erste Aufruf der Seite, und der nächste Start versucht es erneut.
+            $this->warn('Vorlagen nicht übersetzt: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Kennung der ausgelieferten Vorlagen. Der Ordner gehört dazu, weil Laravel
+     * die übersetzten Dateien nach dem vollen Pfad der Vorlage benennt.
+     */
+    private function vorlagenStand(): string
+    {
+        $teile = [resource_path('views'), (string) @filemtime(base_path('vendor/composer/installed.json'))];
+        foreach (File::allFiles(resource_path('views')) as $datei) {
+            $teile[] = $datei->getRelativePathname() . '|' . $datei->getSize() . '|' . $datei->getMTime();
+        }
+        sort($teile);
+
+        return hash('sha256', implode("\n", $teile));
     }
 
     /**

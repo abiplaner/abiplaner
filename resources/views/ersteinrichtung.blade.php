@@ -83,7 +83,7 @@
             <p class="text-xs text-gray-500 dark:text-gray-400">
                 Das Anlegen der Schuldatenbank dauert einige Sekunden.
             </p>
-            <x-primary-button>Einrichten</x-primary-button>
+            <x-primary-button data-busy="Wird eingerichtet …">Einrichten</x-primary-button>
         </div>
     </form>
 </x-guest-layout>

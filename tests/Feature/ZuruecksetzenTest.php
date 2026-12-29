@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\TenantBackupService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 /**
@@ -28,6 +29,10 @@ class ZuruecksetzenTest extends TestCase
         $this->ordner = sys_get_temp_dir() . '/abiplaner-zuruecksetzen-' . bin2hex(random_bytes(4));
         mkdir($this->ordner);
 
+        // „vorbereiten“ räumt alte Importdateien auf — hier nicht die echten.
+        $this->app->useStoragePath($this->ordner . '/storage');
+        File::makeDirectory($this->ordner . '/storage/framework', 0775, true);
+
         config(['database.connections.sqlite.database' => $this->ordner . '/abiplaner.sqlite']);
         DB::purge('sqlite');
         $this->assertSame(0, Artisan::call('abiplaner:vorbereiten'));
@@ -39,15 +44,7 @@ class ZuruecksetzenTest extends TestCase
         config(['database.connections.sqlite.database' => $this->vorher]);
         DB::purge('sqlite');
 
-        foreach (glob($this->ordner . '/{,.}*', GLOB_BRACE) ?: [] as $eintrag) {
-            if (is_dir($eintrag) && ! in_array(basename($eintrag), ['.', '..'], true)) {
-                array_map('unlink', glob($eintrag . '/*') ?: []);
-                rmdir($eintrag);
-            } elseif (is_file($eintrag)) {
-                unlink($eintrag);
-            }
-        }
-        @rmdir($this->ordner);
+        File::deleteDirectory($this->ordner);
 
         parent::tearDown();
     }
@@ -66,5 +63,28 @@ class ZuruecksetzenTest extends TestCase
         $this->assertFileExists($dienst->sicherungsVerzeichnis() . '/' . $sicherung);
         $this->assertStringContainsString('vor-zuruecksetzen', $sicherung);
         $this->assertSame([], glob($this->ordner . '/abiplaner.sqlite.zuruecksetzen-*'));
+    }
+
+    /** Vorlagen übersetzen: nur in der Desktop-App und nur einmal je Programmversion. */
+    public function test_vorbereiten_uebersetzt_vorlagen_nur_bei_neuer_version(): void
+    {
+        File::makeDirectory($this->ordner . '/storage/framework/views');
+        config(['view.compiled' => $this->ordner . '/storage/framework/views']);
+        $merker = $this->ordner . '/storage/framework/vorlagen-stand.txt';
+        $this->assertFileDoesNotExist($merker, 'Ohne Desktop-App darf nichts übersetzt werden.');
+
+        $uebersetzt = function (): bool {
+            $this->assertSame(0, Artisan::call('abiplaner:vorbereiten'));
+
+            return str_contains(Artisan::output(), '[schritt] Seiten der neuen Version');
+        };
+
+        config(['abiplaner.desktop_token' => 'testtoken']);
+        $this->assertTrue($uebersetzt());
+        $this->assertFileExists($merker);
+        $this->assertFalse($uebersetzt());
+
+        File::put($merker, 'Stand der vorigen Version');
+        $this->assertTrue($uebersetzt());
     }
 }

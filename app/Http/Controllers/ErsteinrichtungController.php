@@ -5,9 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\School;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rules;
@@ -35,7 +39,60 @@ class ErsteinrichtungController extends Controller
         return view('ersteinrichtung');
     }
 
+    /**
+     * Ein Doppelklick auf „Einrichten“ schickt das Formular zweimal ab. Ohne
+     * Sperre liefen beide Aufrufe nebeneinander; der zweite scheiterte an der
+     * schon vorhandenen Schulnummer und löschte im Fehlerzweig die Schule des
+     * ersten (Windows-Test vom 29.12.2026). Jetzt wartet der zweite und landet
+     * dort, wo der erste hinführt.
+     */
     public function store(Request $request): RedirectResponse
+    {
+        // Ausdrücklich der Datei-Cache: Er braucht keine Tabelle und sperrt
+        // auch in der Entwicklung, wo der Standard-Cache die Datenbank ist.
+        /** @var \Illuminate\Cache\FileStore $speicher */
+        $speicher = Cache::store('file')->getStore();
+        $sperre = $speicher->lock('ersteinrichtung', 180);
+        $gewartet = ! $sperre->get();
+
+        if ($gewartet) {
+            try {
+                $sperre->block(60);
+            } catch (LockTimeoutException) {
+                return back()->withInput($request->except('password', 'password_confirmation'))
+                    ->with('error', 'Die Einrichtung läuft bereits. Bitte warten Sie einen Moment und laden Sie die Seite neu.');
+            }
+        }
+
+        try {
+            if ($gewartet && School::query()->exists()) {
+                return $this->nachDemErstenAbsenden($request);
+            }
+
+            return $this->einrichten($request);
+        } finally {
+            $sperre->release();
+        }
+    }
+
+    /** Der wartende zweite Klick: anmelden wie der erste, nichts mehr anlegen. */
+    private function nachDemErstenAbsenden(Request $request): RedirectResponse
+    {
+        $angemeldet = Auth::attempt([
+            'email' => $request->string('admin_email')->toString(),
+            'password' => $request->string('password')->toString(),
+        ]);
+
+        if (! $angemeldet) {
+            return redirect()->route('login');
+        }
+
+        $request->session()->regenerate();
+
+        return $this->willkommen(School::query()->firstOrFail());
+    }
+
+    private function einrichten(Request $request): RedirectResponse
     {
         $this->nurVorDerEinrichtung();
 
@@ -51,38 +108,46 @@ class ErsteinrichtungController extends Controller
             'school_number.regex' => 'Die Schulnummer hat vier Ziffern, ggf. mit führender Null.',
         ]);
 
+        // Alles oder nichts: Scheitert ein Schritt, nimmt die Transaktion genau
+        // das zurück, was dieser Aufruf angelegt hat — und nichts anderes. Eine
+        // halb angelegte Schule würde den Assistenten sperren.
         try {
-            $schule = School::create([
-                'school_number' => $daten['school_number'],
-                'name' => $daten['name'],
-                'short_name' => $daten['short_name'],
-                'city' => $daten['city'] ?? null,
-                'state' => 'Bayern',
-                'is_active' => true,
-            ]);
+            [$schule, $nutzer] = DB::transaction(fn (): array => $this->anlegen($daten));
         } catch (\Throwable $e) {
-            Log::error('Ersteinrichtung: Schule konnte nicht angelegt werden: ' . $e->getMessage());
-
-            // Halb angelegte Schule wieder entfernen, sonst ist der Assistent
-            // gesperrt und die Schule unbrauchbar.
-            School::query()->whereKey($daten['school_number'])->get()->each->delete();
+            Log::error('Ersteinrichtung fehlgeschlagen: ' . $e->getMessage(), ['exception' => $e]);
 
             return back()->withInput($request->except('password', 'password_confirmation'))
-                ->with('error', 'Die Schule konnte nicht angelegt werden: ' . $e->getMessage());
+                ->with('error', 'Die Schule konnte nicht angelegt werden. Es wurde nichts gespeichert; bitte versuchen Sie es noch einmal.');
         }
+
+        Auth::login($nutzer);
+        $request->session()->regenerate();
+
+        ActivityLogger::log('school_created', 'School', $schule->getKey(),
+            "Ersteinrichtung: Schule {$schule->name} ({$schule->getKey()}) und Zugang {$nutzer->email} angelegt");
+
+        return $this->willkommen($schule);
+    }
+
+    /**
+     * @param array<string, mixed> $daten
+     * @return array{0: School, 1: User}
+     */
+    private function anlegen(array $daten): array
+    {
+        $schule = School::create([
+            'school_number' => $daten['school_number'],
+            'name' => $daten['name'],
+            'short_name' => $daten['short_name'],
+            'city' => $daten['city'] ?? null,
+            'state' => 'Bayern',
+            'is_active' => true,
+        ]);
 
         // Grunddaten der Schule (Räume, Zeitraster, Vorlagen). Früher hing das
         // an der stancl-Pipeline (InitializeTenantDatabase).
-        $exitCode = \Illuminate\Support\Facades\Artisan::call('db:seed', [
-            '--class' => 'TenantSeeder',
-            '--force' => true,
-        ]);
-        if ($exitCode !== 0) {
-            Log::error('Ersteinrichtung: TenantSeeder fehlgeschlagen: ' . trim(\Illuminate\Support\Facades\Artisan::output()));
-            $schule->delete();
-
-            return back()->withInput($request->except('password', 'password_confirmation'))
-                ->with('error', 'Die Grunddaten der Schule konnten nicht angelegt werden.');
+        if (Artisan::call('db:seed', ['--class' => 'TenantSeeder', '--force' => true]) !== 0) {
+            throw new \RuntimeException('TenantSeeder: ' . trim(Artisan::output()));
         }
 
         $nutzer = User::create([
@@ -96,12 +161,11 @@ class ErsteinrichtungController extends Controller
         // Nicht in $fillable; ohne Bestätigung sperrt die 'verified'-Middleware.
         $nutzer->forceFill(['email_verified_at' => now()])->save();
 
-        Auth::login($nutzer);
-        $request->session()->regenerate();
+        return [$schule, $nutzer];
+    }
 
-        ActivityLogger::log('school_created', 'School', $schule->getKey(),
-            "Ersteinrichtung: Schule {$schule->name} ({$schule->getKey()}) und Zugang {$nutzer->email} angelegt");
-
+    private function willkommen(School $schule): RedirectResponse
+    {
         return redirect()->route('dashboard')
             ->with('success', "Willkommen! {$schule->name} ist eingerichtet.");
     }

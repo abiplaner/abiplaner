@@ -26,6 +26,15 @@
                     Die Reihenfolge ist ein Vorschlag. Nur eines lohnt sich einzuhalten: erst die Lehrkräfte,
                     dann alles andere — die beiden anderen Dateien verweisen über das Kürzel auf sie.
                 </p>
+                <p class="text-sm text-gray-600 mt-2">
+                    Zum Ausprobieren gibt es eine erfundene Schule:
+                    <a href="https://abiplaner-bayern.de/downloads/abiplaner-beispieldaten.zip"
+                       data-download-hinweis="abiplaner-beispieldaten.zip"
+                       class="font-medium text-indigo-600 hover:text-indigo-800">Beispieldaten herunterladen (ZIP)</a>.
+                    Das Archiv enthält sechs Importdateien und eine Anleitung (ANLEITUNG.txt). Alle Personen sind
+                    erfunden. Lesen Sie die Dateien nur in einen frisch eingerichteten Abiplaner ein, nicht zu
+                    Ihren echten Daten. Für das Herunterladen brauchen Sie eine Internetverbindung.
+                </p>
             </div>
 
             @foreach ($leitfaeden as $index => $leitfaden)
@@ -44,6 +53,7 @@
 
                         <div class="mt-4 flex flex-wrap gap-2">
                             <a href="{{ route('setup.imports.template', $leitfaden['schluessel']) }}"
+                               data-download-hinweis="{{ $leitfaden['dateiname'] }}"
                                class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700">
                                 ↓ Vorlage herunterladen
                             </a>

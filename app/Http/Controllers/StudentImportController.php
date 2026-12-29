@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Services\CurrentExamPeriodService;
 use App\Models\Teacher;
 use App\Services\ActivityLogger;
+use App\Services\ImportAbschlussService;
 use App\Services\StudentCsvImportService;
+use App\Support\Importablage;
 use Illuminate\Http\Request;
 
 /**
@@ -22,7 +24,8 @@ use Illuminate\Http\Request;
 class StudentImportController extends Controller
 {
     public function __construct(
-        private StudentCsvImportService $importService
+        private StudentCsvImportService $importService,
+        private ImportAbschlussService $abschluss,
     ) {}
 
     /**
@@ -70,10 +73,10 @@ class StudentImportController extends Controller
             $gradeAutoDetected = $detectedGrade !== null && $detectedGrade !== $requestedGrade;
             $grade = $detectedGrade ?? $requestedGrade;
 
-            $tempPath = $this->storeTempFile($request->file('file'));
+            $tempPath = Importablage::ablegen($request->file('file'), Importablage::SCHUELER);
 
             $fremdeKurse = $this->importService->kurseFremderStufe(
-                storage_path('app/' . $tempPath),
+                (string) Importablage::pfad($tempPath, Importablage::SCHUELER),
                 $request->input('delimiter', ';'),
                 $grade
             );
@@ -120,9 +123,9 @@ class StudentImportController extends Controller
         ]);
 
         try {
-            $tempPath = $this->storeTempFile($request->file('file'));
+            $tempPath = Importablage::ablegen($request->file('file'), Importablage::SCHUELER);
 
-            $filePath = storage_path('app/' . $tempPath);
+            $filePath = (string) Importablage::pfad($tempPath, Importablage::SCHUELER);
 
             // Wie in preview(): Stufe aus den Kurscodes erkennen. Ohne diese
             // Pruefung landete am 22.10.2026 die Q12 (Kurse 1xx) als Stufe 13
@@ -188,15 +191,16 @@ class StudentImportController extends Controller
             'corrections'   => 'sometimes|string',
         ]);
 
-        $filePath      = storage_path('app/' . $request->input('temp_path'));
+        $tempPath      = (string) $request->input('temp_path');
+        $filePath      = Importablage::pfad($tempPath, Importablage::SCHUELER);
         $delimiter     = $request->input('delimiter', ';');
         $grade         = $request->input('grade', '12');
         $clearExisting = $request->has('clear_existing') && $request->input('clear_existing');
         $corrections   = json_decode($request->input('corrections', '{}'), true) ?? [];
 
-        if (!file_exists($filePath)) {
-            \Log::error('Importdatei nicht gefunden!', ['path' => $filePath]);
-            return back()->withErrors(['error' => "Temporaere Datei nicht gefunden. Bitte CSV erneut hochladen."]);
+        if ($filePath === null) {
+            \Log::error('Importdatei nicht gefunden!', ['temp_path' => $tempPath]);
+            return back()->withErrors(['error' => 'Die hochgeladene Datei ist nicht mehr vorhanden. Bitte laden Sie die CSV-Datei erneut hoch.']);
         }
 
         // Vor dem Löschen: Eine Q13-Datei darf nicht als Q12 hinein und
@@ -204,11 +208,13 @@ class StudentImportController extends Controller
         // processCSV() die Datei ablehnt.
         $fremd = $this->importService->kurseFremderStufe($filePath, $delimiter, (string) $grade);
         if ($fremd !== []) {
-            @unlink($filePath);
+            Importablage::loeschen($tempPath, Importablage::SCHUELER);
 
             return redirect()->route('import.form')
                 ->withErrors(['error' => $this->importService->meldungFremdeStufe((string) $grade, $fremd)]);
         }
+
+        $einrichtungOffen = $this->abschluss->einrichtungOffen();
 
         try {
             if ($clearExisting) {
@@ -224,7 +230,7 @@ class StudentImportController extends Controller
                 auth()->user()->school_id
             );
 
-            @unlink($filePath);
+            Importablage::loeschen($tempPath, Importablage::SCHUELER);
 
             $stats = $this->importService->getStats();
 
@@ -237,8 +243,11 @@ class StudentImportController extends Controller
 
             \Log::info('Import erfolgreich!', ['stats' => $stats]);
 
-            return redirect()->route('students.index')
-                ->with('success', $this->importService->buildSuccessMessage());
+            return $this->abschluss->weiter(
+                $einrichtungOffen,
+                'students.index',
+                $this->importService->buildSuccessMessage()
+            );
 
         } catch (\Exception $e) {
             \Log::error('Import-Fehler', [
@@ -248,33 +257,5 @@ class StudentImportController extends Controller
             ]);
             return back()->withErrors(['error' => 'Fehler beim Import: ' . $e->getMessage()]);
         }
-    }
-
-    // =========================================================================
-    // Private Hilfsmethoden
-    // =========================================================================
-
-    /**
-     * Speichert die hochgeladene Datei in storage/app/temp und gibt den relativen Pfad zurueck.
-     */
-    private function storeTempFile(\Illuminate\Http\UploadedFile $file): string
-    {
-        $fileName = 'import_' . time() . '_' . uniqid() . '.csv';
-        $tempDir  = storage_path('app/temp');
-        $fullPath = $tempDir . '/' . $fileName;
-
-        if (!is_dir($tempDir)) {
-            // Security-Checkliste M2: 0750 statt 0777 (kein Schreib-/Ausführzugriff für "andere").
-            mkdir($tempDir, 0750, true);
-        }
-
-        copy($file->getRealPath(), $fullPath);
-
-        \Log::info('Vorschau-Datei gespeichert', [
-            'temp_path'   => 'temp/' . $fileName,
-            'file_exists' => file_exists($fullPath),
-        ]);
-
-        return 'temp/' . $fileName;
     }
 }
