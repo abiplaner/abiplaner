@@ -20,6 +20,11 @@ Beispieldaten.
 Die Lehrerkürzel sind in allen drei Vorlagen dieselben. Wer sie der Reihe nach
 einspielt, bekommt einen in sich stimmigen Miniaturbestand zum Ausprobieren.
 
+Eine größere erfundene Schule gibt es als
+[Beispieldaten (ZIP)](https://abiplaner-bayern.de/downloads/abiplaner-beispieldaten.zip):
+sechs Importdateien und eine Anleitung. Lesen Sie sie nur in einen frisch
+eingerichteten Abiplaner ein.
+
 ## Die Reihenfolge
 
 **Erst die Lehrkräfte.** Die beiden anderen Dateien verweisen über das Kürzel
