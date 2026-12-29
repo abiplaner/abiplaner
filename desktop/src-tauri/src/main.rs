@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod aktualisierung;
+mod download;
 mod laufzeit;
 
 use tauri::Manager;
@@ -27,6 +28,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(laufzeit::Zustand::default())
+        .manage(download::Laufend::default())
         .invoke_handler(tauri::generate_handler![
             laufzeit::einstellungen_lesen,
             laufzeit::starten,
@@ -35,6 +37,7 @@ fn main() {
         .setup(|app| {
             #[cfg(target_os = "macos")]
             menue_mit_aktualisierung(app)?;
+            fenster_oeffnen(app)?;
             aktualisierung::beim_start(app.handle());
             Ok(())
         })
@@ -46,6 +49,22 @@ fn main() {
             laufzeit::beenden(handle);
         }
     });
+}
+
+/// Das Hauptfenster aus tauri.conf.json. Dort steht `"create": false`, weil sich
+/// die Download-Rückmeldung nur beim Erzeugen des Fensters anmelden lässt.
+fn fenster_oeffnen(app: &tauri::App) -> tauri::Result<()> {
+    let einstellungen = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|f| f.label == "main")
+        .ok_or(tauri::Error::WindowNotFound)?;
+    tauri::WebviewWindowBuilder::from_config(app.handle(), einstellungen)?
+        .on_download(download::ereignis)
+        .build()?;
+    Ok(())
 }
 
 /// macOS: Standardmenü plus „Nach Updates suchen …“ im Programm-Menü.
