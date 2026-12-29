@@ -54,7 +54,7 @@ jobs:
           composer config --global cache-dir /tmp/composer-cache
 
       - name: Repository auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Abhaengigkeiten installieren (ohne Skripte)
         # --no-scripts ueberspringt den tcpdf-Font-Build (post-install-cmd);
@@ -141,7 +141,7 @@ jobs:
           composer config --global cache-dir /tmp/composer-cache
 
       - name: Repository auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Abhaengigkeiten installieren (ohne Skripte)
         run: |
