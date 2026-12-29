@@ -178,9 +178,19 @@
                                                                 {{ $track['name'] }} @if($track['all_time_slots']) • {{ $track['all_time_slots'] }} @endif
                                                             </div>
                                                             
+                                                            @if($regelQ132)
+                                                                {{-- 13/2: zeigen, was noch fehlt – getrennt nach Klausur und Kurzarbeit --}}
+                                                                @if($track['offen']['schriftlich'])
+                                                                    <div class="text-xs text-gray-700"><span class="font-semibold">Klausur:</span> {{ implode(', ', $track['offen']['schriftlich']) }}</div>
+                                                                @endif
+                                                                @if($track['offen']['kurzarbeit'])
+                                                                    <div class="text-xs text-emerald-700"><span class="font-semibold">KA:</span> {{ implode(', ', $track['offen']['kurzarbeit']) }}</div>
+                                                                @endif
+                                                            @else
                                                             <div class="text-xs text-gray-500 line-clamp-2">
                                                                 {{ implode(', ', $track['courses_display'] ?? $track['courses']) }}
                                                             </div>
+                                                            @endif
                                                         </div>
                                                     @endif
                                                 @endforeach
@@ -213,7 +223,7 @@
                         <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                             <div class="p-6">
                                 <h3 class="text-lg font-semibold mb-4">
-                                    Klausurplan {{ $period->name }} - {{ $period->school_year }}
+                                    {{ $regelQ132 ? 'Klausur- und Kurzarbeitenplan' : 'Klausurplan' }} {{ $period->name }} - {{ $period->school_year }}
                                 </h3>
                                 
                                 <div class="overflow-x-auto">
@@ -298,7 +308,9 @@
                                                                 }
                                                             }
                                                         }
-                                                        $hatUnterzeile = !empty($blockMitUnterzeile);
+                                                        // Ebenso mehrtägige Schultermine (z. B. Musikprobentage) mit Prüfungen
+                                                        $terminKopfzeilen = \App\Support\KlausurplanWoche::terminKopfzeilen($week['days']);
+                                                        $hatUnterzeile = !empty($blockMitUnterzeile) || !empty($terminKopfzeilen);
                                                         $unterzeile = []; // [Tagesindex => [Tag, Block-Prüfung]]
                                                     @endphp
                                                     <tr>
@@ -360,8 +372,9 @@
                                                                             $mergedEvent = $event;
                                                                         }
                                                                         
-                                                                        // Update colspan if event spans more days
-                                                                        if ($currentSpan > $colspan) {
+                                                                        // Update colspan if event spans more days (ein Prüfungsblock behält
+                                                                        // seine Breite, sonst verdeckte er Prüfungen der übrigen Termintage)
+                                                                        if (!$mergedMultiDayExam && $currentSpan > $colspan) {
                                                                             $colspan = $currentSpan;
                                                                         }
                                                                     }
@@ -411,17 +424,17 @@
                                                                 // Weitere Prüfungen im Zeitraum eines mehrtägigen Blocks (z. B. eine
                                                                 // Klausur während der Prakt./Mdl. Prüfungen) dürfen nicht verdeckt werden.
                                                                 // Sie stehen dann in einer zweiten Zeile in ihrer eigenen Tageszelle.
-                                                                $otherExamsInMergedSpan = $mergedMultiDayExam && isset($blockMitUnterzeile[$i]);
+                                                                $otherExamsInMergedSpan = $mergedMultiDayExam ? isset($blockMitUnterzeile[$i]) : isset($terminKopfzeilen[$i]);
                                                                 if ($otherExamsInMergedSpan) {
                                                                     for ($j = 0; $j < $colspan; $j++) {
                                                                         if (isset($week['days'][$i + $j])) {
-                                                                            $unterzeile[$i + $j] = [$week['days'][$i + $j], $mergedMultiDayExam];
+                                                                            $unterzeile[$i + $j] = [$week['days'][$i + $j], $mergedMultiDayExam, $mergedEvent];
                                                                         }
                                                                     }
                                                                 }
 
                                                                 // Center align for merged multi-day exams or events without exams
-                                                                $alignClass = ($mergedMultiDayExam || ($mergedEvent && !$hasExamsInMergedPeriod && !$hasGlobalEvent)) ? 'align-middle text-center' : 'align-top';
+                                                                $alignClass = ($mergedMultiDayExam || $otherExamsInMergedSpan || ($mergedEvent && !$hasExamsInMergedPeriod && !$hasGlobalEvent)) ? 'align-middle text-center' : 'align-top';
                                                             @endphp
                                                             
                                                             <td 
@@ -511,41 +524,20 @@
                                                                 
                                                                 {{-- Merged Event Header (only if no merged exam) --}}
                                                                 @elseif($mergedEvent)
-                                                                    @if(!$hasExamsInMergedPeriod)
-                                                                        {{-- Compact display (like vacation) --}}
-                                                                        <div class="font-bold {{ match($mergedEvent->type) {
-                                                                            'veranstaltung' => 'text-yellow-800',
-                                                                            'exkursion' => 'text-green-800',
-                                                                            default => 'text-gray-800'
-                                                                        } }}">
-                                                                            {{ $mergedEvent->name }}
-                                                                        </div>
-                                                                        @if($mergedEvent->description)
-                                                                            <div class="text-xs text-gray-600 mt-0.5">{{ $mergedEvent->description }}</div>
-                                                                        @endif
-                                                                    @else
-                                                                        {{-- Detailed display with exams below --}}
-                                                                        <div class="mb-2 p-1.5 bg-white bg-opacity-60 rounded border border-gray-200 text-center">
-                                                                            <div class="font-bold text-sm {{ match($mergedEvent->type) {
-                                                                                'veranstaltung' => 'text-yellow-800',
-                                                                                'exkursion' => 'text-green-800',
-                                                                                default => 'text-gray-800'
-                                                                            } }}">
-                                                                                {{ $mergedEvent->name }}
-                                                                            </div>
-                                                                            @if($mergedEvent->description)
-                                                                                <div class="text-xs text-gray-600 mt-0.5">{{ $mergedEvent->description }}</div>
-                                                                            @endif
-                                                                            {{-- Compact date range for header --}}
-                                                                            <div class="text-xs text-gray-500">
-                                                                                {{ $day['date']->format('d.m.') }} - {{ $week['days'][$i + $colspan - 1]['date']->format('d.m.') }}
-                                                                            </div>
-                                                                        </div>
+                                                                    <div class="font-bold {{ match($mergedEvent->type) {
+                                                                        'veranstaltung' => 'text-yellow-800',
+                                                                        'exkursion' => 'text-green-800',
+                                                                        default => 'text-gray-800'
+                                                                    } }}">
+                                                                        {{ $mergedEvent->name }}
+                                                                    </div>
+                                                                    @if($mergedEvent->description)
+                                                                        <div class="text-xs text-gray-600 mt-0.5">{{ $mergedEvent->description }}</div>
                                                                     @endif
                                                                 @endif
 
                                                                 {{-- Content Loop (Single Day or Merged Days) --}}
-                                                                @if(!$mergedMultiDayExam)
+                                                                @if(!$mergedMultiDayExam && !$otherExamsInMergedSpan)
                                                                     {{-- Only show individual exams if NOT displaying a merged multi-day exam --}}
                                                                     @for($k = 0; $k < $colspan; $k++)
                                                                         @php
@@ -553,13 +545,6 @@
                                                                             $currentDay = $week['days'][$currentDayIndex];
                                                                         @endphp
                                                                         
-                                                                        {{-- If merged, show date header for inner days if there are exams --}}
-                                                                        @if($colspan > 1 && $currentDay['exams']->isNotEmpty())
-                                                                            <div class="text-xs font-semibold text-gray-500 mt-2 mb-1 border-b border-gray-200">
-                                                                                {{ $currentDay['date']->format('d.m.') }} ({{ $currentDay['date']->locale('de')->dayName }})
-                                                                            </div>
-                                                                        @endif
-
                                                                         {{-- Global Events (Feiertage) --}}
                                                                         @foreach($currentDay['global_events'] as $event)
                                                                             <div class="font-medium text-red-700 mb-1">
@@ -607,11 +592,11 @@
                                                     </tr>
 
                                                     @if($hatUnterzeile)
-                                                        {{-- Zweite Zeile: die übrigen Prüfungen unter einem mehrtägigen Block, je in ihrer Tageszelle --}}
+                                                        {{-- Zweite Zeile: die Prüfungen unter einem mehrtägigen Block oder Schultermin, je in ihrer Tageszelle --}}
                                                         <tr>
-                                                            @foreach($unterzeile as [$currentDay, $blockExam])
+                                                            @foreach($unterzeile as [$currentDay, $blockExam, $kopfTermin])
                                                                 @php
-                                                                    $dayExams = $currentDay['exams']->reject(fn($e) => $e->id === $blockExam->id);
+                                                                    $dayExams = $currentDay['exams']->reject(fn($e) => $e->id === $blockExam?->id);
                                                                 @endphp
                                                                 <td
                                                                     class="border border-gray-300 px-2 py-2 align-top {{ $dayExams->isNotEmpty() ? 'bg-blue-50' : '' }} drop-zone relative"
@@ -628,6 +613,14 @@
                                                                     @foreach($dayExams as $exam)
                                                                         @include('timetable.partials.exam-eintrag', ['exam' => $exam, 'currentDay' => $currentDay])
                                                                     @endforeach
+                                                                    @if(!$blockExam)
+                                                                        {{-- Unter einem Prüfungsblock stehen die übrigen Termine schon in der Kopfzeile --}}
+                                                                        @foreach($currentDay['school_events']->reject(fn($e) => $e->id === $kopfTermin?->id) as $event)
+                                                                            <div class="font-medium {{ $event->type === 'exkursion' ? 'text-green-700' : ($event->type === 'veranstaltung' ? 'text-yellow-700' : 'text-gray-700') }}">
+                                                                                {{ $event->name }}
+                                                                            </div>
+                                                                        @endforeach
+                                                                    @endif
                                                                     @include('timetable.partials.kurzarbeit-knopf', ['datum' => $currentDay['date']->format('Y-m-d')])
                                                                 </td>
                                                             @endforeach
@@ -650,6 +643,9 @@
                                 <li>"-L" kennzeichnet Leistungskurse (erhöhtes Anforderungsniveau)</li>
                                 <li>Zeitangaben wie (1/2) = 1. und 2. Stunde, (3-5) = 3. bis 5. Stunde</li>
                                 <li class="text-indigo-700 font-semibold">Schienen per Drag & Drop auf Klausurtermine ziehen</li>
+                                @if($regelQ132)
+                                    <li class="font-semibold">13/2: Deutsch, Mathematik und die Leistungsfächer schreiben eine Klausur, alle anderen Kurse eine Kurzarbeit; in Mathematik wird zusätzlich die Kurzarbeit geplant. Gemischte Schienen werden beim Eintragen aufgeteilt, beide Teile lassen sich danach einzeln verschieben.</li>
+                                @endif
                                 <li class="text-emerald-700 font-semibold">Kurzarbeit: in der Tageszelle auf „+ KA" klicken (erscheint beim Überfahren) und die Schiene wählen – auch bereits verplante Schienen</li>
                                 <li class="text-red-700 font-semibold">Konflikte werden rot markiert, wenn Schiene an "falschem" Wochentag liegt</li>
                                 <li class="text-gray-600 text-xs">W-Seminare und bestimmte Fächer (smw, ins, eko, itko, voc) sind ausgeblendet</li>
@@ -750,12 +746,30 @@
                         </label>
                         <select x-model="modalData.exam_type"
                                 class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            @if($regelQ132 ?? false)
+                                <option value="nach_regel" :hidden="!(modalData.klausurKurse.length && modalData.nurKurzarbeitKurse.length)" :disabled="!(modalData.klausurKurse.length && modalData.nurKurzarbeitKurse.length)">Klausur (eA) und Kurzarbeit (gA)</option>
+                                <option value="schriftlich" :hidden="!modalData.klausurKurse.length" :disabled="!modalData.klausurKurse.length">Nur Klausur</option>
+                                <option value="kurzarbeit" :hidden="!modalData.kurzarbeitKurse.length" :disabled="!modalData.kurzarbeitKurse.length">Nur Kurzarbeit</option>
+                            @else
                             <option value="schriftlich">Schriftliche Prüfung</option>
+                            @endif
                             <option value="muendlich">Mündliche Schulaufgabe</option>
                             <option value="kolloquium">Praktische oder mündliche Prüfung</option>
                         </select>
                     </div>
                     
+                    @if($regelQ132 ?? false)
+                        <div class="mb-4 text-sm space-y-1">
+                            <p x-show="['nach_regel', 'schriftlich'].includes(modalData.exam_type)" class="text-gray-900">
+                                <strong>Klausur:</strong> <span x-text="modalData.klausurKurse.join(', ')"></span>
+                            </p>
+                            <p x-show="['nach_regel', 'kurzarbeit'].includes(modalData.exam_type)" class="text-emerald-700">
+                                <strong>Kurzarbeit:</strong>
+                                <span x-text="(modalData.exam_type === 'nach_regel' ? modalData.nurKurzarbeitKurse : modalData.kurzarbeitKurse).join(', ')"></span>
+                            </p>
+                        </div>
+                    @endif
+
                     <!-- End Date (only for oral exams) -->
                     <div x-show="modalData.exam_type === 'muendlich' || modalData.exam_type === 'kolloquium'"
                          class="mb-4">
@@ -799,7 +813,7 @@
             <div class="flex items-center justify-center min-h-screen p-4">
                 <div class="relative bg-white rounded-lg shadow-xl max-w-md w-full p-6" @click.stop>
                     <h3 class="text-lg font-semibold text-gray-900 mb-1">Kurzarbeit eintragen</h3>
-                    <p class="text-xs text-gray-500 mb-4">Zusätzlich zur Klausur; je Kurs und Zeitraum höchstens eine Kurzarbeit.</p>
+                    <p class="text-xs text-gray-500 mb-4">{{ ($regelQ132 ?? false) ? 'In 13/2 statt der Klausur (Mathematik: zusätzlich)' : 'Zusätzlich zur Klausur' }}; je Kurs und Zeitraum höchstens eine Kurzarbeit.</p>
 
                     <div class="mb-4">
                         <label class="block text-sm font-medium text-gray-700 mb-2">Schiene</label>
@@ -857,6 +871,9 @@
                     isConflict: false,
                     exam_type: 'schriftlich',
                     exam_end_date: null,
+                    klausurKurse: [],
+                    kurzarbeitKurse: [],
+                    nurKurzarbeitKurse: [],
                 },
                 commentData: {
                     entryId: null,
@@ -867,6 +884,22 @@
                 kurzarbeitData: {
                     trackId: '',
                     date: null,
+                },
+
+                // 13/2: welche Kurse der Schiene noch eine Klausur bzw. Kurzarbeit brauchen,
+                // und die passende Vorauswahl. Mathematik steht in beiden Listen, kann aber
+                // nicht am selben Tag beides schreiben – daher erst die Klausur.
+                aufteilungQ132(track) {
+                    const klausur = track?.offen?.schriftlich || [];
+                    const kurzarbeit = track?.offen?.kurzarbeit || [];
+                    const nurKurzarbeit = kurzarbeit.filter(k => !klausur.includes(k));
+                    let art = 'schriftlich';
+                    if (klausur.length && nurKurzarbeit.length) {
+                        art = 'nach_regel';
+                    } else if (!klausur.length && kurzarbeit.length) {
+                        art = 'kurzarbeit';
+                    }
+                    return { klausurKurse: klausur, kurzarbeitKurse: kurzarbeit, nurKurzarbeitKurse: nurKurzarbeit, exam_type: art };
                 },
 
                 // Wochentag im eigenen Schema (1 = Mo … 5 = Fr) zu einem Datum 'Y-m-d'
@@ -986,8 +1019,8 @@
                         track: trackToSave,
                         date: date,
                         isConflict: !isValidDay,
-                        exam_type: 'schriftlich',
                         exam_end_date: null,
+                        ...this.aufteilungQ132(trackToSave),
                     };
                     this.showAssignModal = true;
                     
@@ -1146,6 +1179,9 @@
                         isConflict: false,
                         exam_type: 'schriftlich',
                         exam_end_date: null,
+                        klausurKurse: [],
+                        kurzarbeitKurse: [],
+                        nurKurzarbeitKurse: [],
                     };
                 },
 

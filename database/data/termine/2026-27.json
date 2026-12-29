@@ -71,6 +71,8 @@
         {"art": "feiertag", "titel": "Ostermontag", "von": "2027-03-29"},
         {"art": "kursprogramm", "titel": "Letzter Termin zur Wahl des Kursprogramms", "von": "2027-04-15", "schultag": true,
             "beschreibung": "Letzter Termin zur Wahl des Kursprogramms für die Q12 und Q13"},
+        {"art": "sonderpruefung", "titel": "Vorläufige Meldung für BayEFG-Prüfung und Sonderprüfung Maximilianeum", "von": "2027-04-21", "schultag": true,
+            "beschreibung": "Bis 15 Uhr bei den Ministerialbeauftragten"},
         {"art": "feiertag", "titel": "Maifeiertag", "von": "2027-05-01"},
         {"art": "feiertag", "titel": "Christi Himmelfahrt", "von": "2027-05-06"},
         {"art": "freier_tag", "titel": "Pfingstsonntag", "von": "2027-05-16"},
