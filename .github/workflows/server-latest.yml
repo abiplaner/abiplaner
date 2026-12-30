@@ -1,0 +1,28 @@
+# „latest“ des Schulserver-Images auf die gerade veröffentlichte Version setzen.
+#
+# Getrennt von release.yml: Dort entsteht nur ein Entwurf. Schulen, die mit
+# „docker compose pull“ aktualisieren, sollen erst bekommen, was veröffentlicht ist.
+name: Schulserver-Image latest
+
+on:
+  release:
+    types: [released]   # nicht bei Vorabversionen
+
+permissions: {}
+
+jobs:
+  latest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          # Eine nachgereichte ältere Version darf „latest“ nicht zurückdrehen.
+          neueste="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          [ "$neueste" = "$TAG" ] || { echo "$TAG ist nicht das neueste Release ($neueste)"; exit 0; }
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t ghcr.io/abiplaner/abiplaner:latest "ghcr.io/abiplaner/abiplaner:${TAG#v}"

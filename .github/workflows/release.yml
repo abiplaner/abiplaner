@@ -1,4 +1,5 @@
-# Desktop-App bauen und als GitHub-Release-ENTWURF bereitstellen.
+# Desktop-App, Abiplaner-Server (Windows) und Schulserver-Image bauen, Desktop-App als GitHub-Release-ENTWURF
+# bereitstellen.
 #
 #   git tag -a v1.0.0 -m "Was ist neu …"   # Text erscheint im Update-Dialog
 #   git push origin v1.0.0
@@ -8,6 +9,11 @@
 # leitet https://abiplaner-bayern.de/downloads/desktop/latest.json weiter, die
 # Adresse, die die installierten Apps nach Updates fragen.
 #
+# Das Schulserver-Image geht beim Tag unter seiner Versionsnummer nach
+# ghcr.io/abiplaner/abiplaner. „latest“ setzt erst server-latest.yml, sobald das
+# Release veröffentlicht ist. Einmalig nötig: Das Paket auf GitHub öffentlich
+# schalten (Package settings → Change visibility), sonst kann es niemand laden.
+#
 # „Run workflow“ (workflow_dispatch) baut alle Pakete zur Probe, legt aber
 # kein Release an – die Pakete liegen dann als Artefakte am Lauf.
 #
@@ -15,7 +21,7 @@
 #   APPLE_CERTIFICATE (p12, base64), APPLE_CERTIFICATE_PASSWORD,
 #   APPLE_API_KEY, APPLE_API_ISSUER, APPLE_API_KEY_P8,
 #   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-name: Release Desktop-App
+name: Release
 
 on:
   push:
@@ -42,6 +48,8 @@ jobs:
           v="$(jq -r .version desktop/src-tauri/tauri.conf.json)"
           c="$(sed -n 's/^version = "\(.*\)"/\1/p' desktop/src-tauri/Cargo.toml | head -1)"
           [ "$v" = "$c" ] || { echo "::error::tauri.conf.json ($v) und Cargo.toml ($c) haben verschiedene Versionen"; exit 1; }
+          s="$(sed -n 's/^version = "\(.*\)"/\1/p' desktop/server/Cargo.toml | head -1)"
+          [ "$v" = "$s" ] || { echo "::error::tauri.conf.json ($v) und desktop/server/Cargo.toml ($s) haben verschiedene Versionen"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
             echo "::error::Tag $GITHUB_REF_NAME passt nicht zur Version $v in tauri.conf.json"; exit 1
           fi
@@ -119,8 +127,11 @@ jobs:
         with: { node-version: '22', cache: npm }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: desktop/src-tauri }
-      - name: Bauen (NSIS-Installer)
+        with:
+          workspaces: |
+            desktop/src-tauri
+            desktop/server
+      - name: Bauen (Desktop-App und Abiplaner-Server)
         shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -131,9 +142,15 @@ jobs:
         run: |
           mkdir -p aus
           cp desktop/src-tauri/target/release/bundle/nsis/*-setup.exe* aus/
+          cp desktop/server/Abiplaner-Server-Setup.exe aus/
           ls -la aus
+      # Vor dem Probelauf: So ist das Paket auch zum Untersuchen da, wenn er scheitert.
       - uses: actions/upload-artifact@v7
         with: { name: windows, path: aus/, if-no-files-found: error }
+      - name: Probelauf des Abiplaner-Servers als Windows-Dienst
+        shell: pwsh
+        timeout-minutes: 25
+        run: ./desktop/server/probelauf.ps1 -Wegwerfrechner
 
   linux:
     needs: version
@@ -175,8 +192,58 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: linux, path: aus/, if-no-files-found: error }
 
+  # Schulserver-Image, je Architektur auf einem passenden Runner (ohne Emulation).
+  server:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/abiplaner/abiplaner:${{ needs.version.outputs.version }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bauen
+        run: docker build -f docker/schule/Dockerfile --label org.opencontainers.image.version='${{ needs.version.outputs.version }}' -t "$IMAGE" .
+      - name: Probelauf
+        run: |
+          docker run -d --name probe -p 8080:8080 "$IMAGE"
+          for i in $(seq 60); do
+            curl -fsS -o /dev/null http://localhost:8080/ersteinrichtung && exit 0
+            sleep 2
+          done
+          docker logs probe
+          echo "::error::Der Schulserver antwortet nicht"; exit 1
+      - name: Hochladen
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+
+  server-version:
+    needs: [version, server]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Beide Architekturen unter der Versionsnummer zusammenfassen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/abiplaner/abiplaner:${{ needs.version.outputs.version }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE" "$IMAGE-amd64" "$IMAGE-arm64"
+
   release:
-    needs: [version, macos, windows, linux]
+    needs: [version, macos, windows, linux, server-version]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
@@ -219,6 +286,7 @@ jobs:
           cp "Abiplaner_${v}_aarch64.dmg" Abiplaner-macOS.dmg
           cp "$win" Abiplaner-Windows-Setup.exe
           cp "$lin" Abiplaner-Linux.AppImage
+          cp ../docker/schule/compose.schule.yaml compose.yaml   # Schulserver
           sha256sum * > SHA256SUMS.txt
       - name: Release-Entwurf anlegen
         env:
