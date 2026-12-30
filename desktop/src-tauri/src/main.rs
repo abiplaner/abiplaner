@@ -10,6 +10,7 @@
 mod aktualisierung;
 mod download;
 mod laufzeit;
+mod neues_fenster;
 
 use tauri::Manager;
 
@@ -52,7 +53,9 @@ fn main() {
 }
 
 /// Das Hauptfenster aus tauri.conf.json. Dort steht `"create": false`, weil sich
-/// die Download-Rückmeldung nur beim Erzeugen des Fensters anmelden lässt.
+/// Download-Rückmeldung und neue Fenster nur beim Erzeugen anmelden lassen.
+/// `"dragDropEnabled": false`: Sonst fängt Tauri unter Windows jedes Ziehen und
+/// Ablegen ab, und Prüfungen lassen sich nicht verschieben (Stoppsymbol).
 fn fenster_oeffnen(app: &tauri::App) -> tauri::Result<()> {
     let einstellungen = app
         .config()
@@ -61,8 +64,10 @@ fn fenster_oeffnen(app: &tauri::App) -> tauri::Result<()> {
         .iter()
         .find(|f| f.label == "main")
         .ok_or(tauri::Error::WindowNotFound)?;
+    let griff = app.handle().clone();
     tauri::WebviewWindowBuilder::from_config(app.handle(), einstellungen)?
         .on_download(download::ereignis)
+        .on_new_window(move |url, _merkmale| neues_fenster::anfrage(&griff, url))
         .build()?;
     Ok(())
 }

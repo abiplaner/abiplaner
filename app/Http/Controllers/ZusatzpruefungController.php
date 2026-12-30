@@ -2194,6 +2194,6 @@ class ZusatzpruefungController extends Controller
 
         $dateiname = preg_replace('/[^A-Za-z0-9_-]/', '_', explode(',', $prueflingName)[0]);
 
-        return $pdf->stream("komplett_{$dateiname}.pdf");
+        return $pdf->download("komplett_{$dateiname}.pdf");
     }
 }

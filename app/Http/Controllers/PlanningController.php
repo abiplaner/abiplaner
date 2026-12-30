@@ -2057,7 +2057,7 @@ class PlanningController extends Controller
         $pdf->setPaper('A3', 'landscape');
 
         $year = $examPeriod->year ?? date('Y');
-        return $pdf->stream("Niederschriften_Kolloquium_{$year}.pdf");
+        return $pdf->download("Niederschriften_Kolloquium_{$year}.pdf");
     }
 
     /**

@@ -244,7 +244,7 @@ class AwardController extends Controller
         ));
         $pdf->setPaper('A4', 'portrait');
 
-        return $pdf->stream('ehrungen_gesamt.pdf');
+        return $pdf->download('ehrungen_gesamt.pdf');
     }
 
     public function pdfPreisart(AwardType $awardType)
@@ -269,7 +269,7 @@ class AwardController extends Controller
         $pdf->setPaper('A4', 'portrait');
 
         $safeName = preg_replace('/[^a-z0-9]/i', '_', $awardType->name);
-        return $pdf->stream("ehrungen_{$safeName}.pdf");
+        return $pdf->download("ehrungen_{$safeName}.pdf");
     }
 
     public function pdfSchueler()
@@ -301,7 +301,7 @@ class AwardController extends Controller
         ));
         $pdf->setPaper('A4', 'portrait');
 
-        return $pdf->stream('ehrungen_schueler.pdf');
+        return $pdf->download('ehrungen_schueler.pdf');
     }
 
     // ----------------------------------------------------------------
