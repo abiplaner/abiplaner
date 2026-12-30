@@ -103,7 +103,7 @@
         <div class="header-top">
             <div>
                 @if($school)<div class="school-name">{{ $school->name }}</div>@endif
-                <div class="room-title">Vorbereitungsraum {{ $page['prepRoom']->room_number }}</div>
+                <div class="room-title">Vorbereitungsraum {{ $page['prepRoom']->kurznummer }}</div>
                 <div class="date-line">
                     {{ $page['date']->locale('de')->isoFormat('dddd, D. MMMM YYYY') }}
                     &nbsp;·&nbsp; Woche {{ $page['week'] }}
@@ -137,7 +137,7 @@
         $entries = $page['entries'];
         $grouped = [];
         foreach ($entries as $entry) {
-            $key = $entry['slot']->prep_start_time . '–' . $entry['slot']->prep_end_time;
+            $key = substr((string) $entry['slot']->prep_start_time, 0, 5) . '–' . substr((string) $entry['slot']->prep_end_time, 0, 5);
             $grouped[$key][] = $entry;
         }
     @endphp

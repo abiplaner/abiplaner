@@ -134,11 +134,11 @@ tr.room-sep td { border-top:2px solid #93c5fd !important; }
                     @if($first)
                         <td class="td-room" rowspan="{{ $numRows }}"
                             style="width:{{ $roomW }}%; vertical-align:middle;">
-                            {{ $room->room_number }}
+                            {{ $room->kurznummer }}
                         </td>
                         @php $first = false; @endphp
                     @endif
-                    <td class="td-time" style="width:{{ $timeW }}%">{{ $time }}</td>
+                    <td class="td-time" style="width:{{ $timeW }}%">{{ preg_replace('/(\d{1,2}:\d{2}):\d{2}/', '$1', (string) $time) }}</td>
                     @foreach($cells as $asgn)
                         @if($asgn)
                             @php

@@ -152,7 +152,7 @@
                                         um {{ substr($exam['time'], 0, 5) }} Uhr
                                     </div>
                                     <div class="detail">
-                                        Raum: {{ $exam['room'] }}
+                                        {{ \App\Models\Room::mitWort((string) $exam['room']) }}
                                         @if($exam['type'] === 'written' && isset($exam['seat']))
                                             | Platz {{ $exam['seat'] }}
                                         @endif

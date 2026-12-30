@@ -99,7 +99,7 @@ class RoomController extends Controller
 
         $this->syncSeatingTemplateVariants($room, $request);
         
-        ActivityLogger::log('room_created', 'Room', $room->id, "Raum {$room->room_number} erstellt");
+        ActivityLogger::log('room_created', 'Room', $room->id, "{$room->bezeichnung} erstellt");
         
         return redirect()->route('rooms.index')
             ->with('success', 'Raum erfolgreich erstellt.');
@@ -141,7 +141,7 @@ class RoomController extends Controller
 
         $this->syncSeatingTemplateVariants($room, $request);
         
-        ActivityLogger::log('room_updated', 'Room', $room->id, "Raum {$room->room_number} aktualisiert");
+        ActivityLogger::log('room_updated', 'Room', $room->id, "{$room->bezeichnung} aktualisiert");
         
         return redirect()->route('rooms.index')
             ->with('success', 'Raum erfolgreich aktualisiert.');
@@ -161,10 +161,10 @@ class RoomController extends Controller
 
         $room->delete();
 
-        ActivityLogger::log('room_deleted', 'Room', $room->id, "Raum {$roomNumber} gelöscht");
+        ActivityLogger::log('room_deleted', 'Room', $room->id, Room::mitWort($roomNumber) . ' gelöscht');
 
         return redirect()->route('rooms.index')
-            ->with('success', "Raum \"{$roomNumber}\" erfolgreich gelöscht.");
+            ->with('success', Room::mitWort($roomNumber) . ' wurde gelöscht.');
     }
     
     /**

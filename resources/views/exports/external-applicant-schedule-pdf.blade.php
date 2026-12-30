@@ -342,7 +342,7 @@
                 </td>
                 <td class="time-cell">
                     @if($exam->studentExam?->assignment?->timeSlot)
-                        {{ $exam->studentExam->assignment->timeSlot->exam_start_time }}
+                        {{ substr((string) $exam->studentExam->assignment->timeSlot->exam_start_time, 0, 5) }}
                     @else
                         —
                     @endif

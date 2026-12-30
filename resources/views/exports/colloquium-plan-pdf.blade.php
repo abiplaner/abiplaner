@@ -316,10 +316,10 @@
             @php
                 $roomParts = [];
                 if ($prepRooms->isNotEmpty()) {
-                    $roomParts[] = 'Vorbereitungsraum: ' . $prepRooms->pluck('room_number')->join(', ');
+                    $roomParts[] = 'Vorbereitungsraum: ' . $prepRooms->map(fn ($r) => $r->kurznummer)->join(', ');
                 }
                 if ($waitRooms->isNotEmpty()) {
-                    $roomParts[] = 'Warteraum: ' . $waitRooms->pluck('room_number')->join(', ');
+                    $roomParts[] = 'Warteraum: ' . $waitRooms->map(fn ($r) => $r->kurznummer)->join(', ');
                 }
             @endphp
             @if($roomParts)

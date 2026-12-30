@@ -275,7 +275,7 @@ class ValidationService
         foreach ($roomConflicts as $conflict) {
             $errors[] = [
                 'type' => 'room_conflict',
-                'message' => "Raum {$conflict->room_number} ist mehrfach belegt am " . 
+                'message' => \App\Models\Room::mitWort($conflict->room_number) . " ist mehrfach belegt am " . 
                            date('d.m.Y', strtotime($conflict->date)) . " um {$conflict->exam_start_time} " .
                            "({$conflict->conflict_count} Konflikte)"
             ];

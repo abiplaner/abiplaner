@@ -141,7 +141,7 @@ class WrittenExamSupervisionPlanExport implements FromArray, ShouldAutoSize, Wit
             $rows[] = $hdr;
 
             foreach ($gridRooms as $roomData) {
-                $label = 'Raum ' . ($roomData['room']->room_number ?? $roomData['room']->id) . '  ' . $roomData['courseStr'];
+                $label = \App\Models\Room::mitWort($roomData['room']->room_number ?? (string) $roomData['room']->id) . '  ' . $roomData['courseStr'];
                 $rows[] = $this->buildSupervisionRow(
                     $label,
                     $slotRows,

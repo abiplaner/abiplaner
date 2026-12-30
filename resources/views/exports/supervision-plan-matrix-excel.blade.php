@@ -44,7 +44,7 @@
             {{-- Raumzeilen --}}
             @foreach($gridRooms as $roomData)
                 <tr>
-                    <td>Raum {{ $roomData['room']->room_number ?? $roomData['room']->id }} {{ $roomData['courseString'] }}</td>
+                    <td>{{ $roomData['room']->bezeichnung }} {{ $roomData['courseString'] }}</td>
                     @foreach($slotRows as $slot)
                         @php $cell = $roomData['assignments']->flatMap(fn($a) => $a->supervisions)->filter(fn($s) => $slot ? $s->written_exam_supervision_time_slot_id === $slot->id : $s->written_exam_supervision_time_slot_id === null); @endphp
                         <td>{{ $cell->map(fn($s) => $s->teacher->shortcode ?? '?')->implode(', ') }}</td>

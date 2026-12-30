@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <title>Platzkarten{{ isset($roomPages) ? '' : ' - Raum ' . $room->room_number }}</title>
+    <title>Platzkarten{{ isset($roomPages) ? '' : ' - ' . $room->bezeichnung }}</title>
     <style>
         body { font-family: 'DejaVu Sans', sans-serif; margin: 0; padding: 15px; }
         .card-grid { display: table; width: 100%; }
@@ -91,7 +91,7 @@
                             @if($sa['compensation'])
                                 <span class="comp-badge">+{{ $sa['compensation'] }}% NTA</span>
                             @endif
-                            | Raum: {{ $room->room_number }}
+                            | {{ $room->bezeichnung }}
                         </div>
                     </div>
 

@@ -95,7 +95,7 @@ class ZusatzpruefDayController extends Controller
                         // Aufsichten-Check vor Löschung
                         if ($row->aufsichten()->exists()) {
                             throw new \RuntimeException(
-                                'Raum ' . ($row->examRoom->room_number ?? $row->exam_room_id)
+                                \App\Models\Room::mitWort((string) ($row->examRoom->room_number ?? $row->exam_room_id))
                                 . ' kann nicht entfernt werden – es sind noch Aufsichten eingetragen.'
                             );
                         }

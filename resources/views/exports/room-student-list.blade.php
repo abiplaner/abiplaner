@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <title>Schülerliste{{ isset($roomPages) ? '' : ' - Raum ' . $room->room_number }}</title>
+    <title>Schülerliste{{ isset($roomPages) ? '' : ' - ' . $room->bezeichnung }}</title>
     <style>
         body { font-family: 'DejaVu Sans', sans-serif; font-size: 8.5pt; line-height: 1.3; margin: 12px; }
         .header { text-align: center; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 2px solid #555; }
@@ -60,7 +60,7 @@
     @endif
 
     <div class="header">
-        <h1>Schülerliste – Raum {{ $room->room_number }}</h1>
+        <h1>Schülerliste – {{ $room->bezeichnung }}</h1>
         <div class="sub">
             {{ $subjectLine }} &nbsp;|&nbsp;
             {{ $writtenExamDate->date->locale('de')->translatedFormat('l, d. F Y') }} |
@@ -70,7 +70,7 @@
 
     <div class="info-box">
         <p>
-            <strong>Raum:</strong> {{ $room->room_number }}
+            <strong>Raum:</strong> {{ $room->kurznummer }}
         </p>
         <p>
             <strong>Kurse:</strong>

@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property int $id
  * @property string $room_number
+ * @property-read string $bezeichnung „Raum 002“, ohne das Wort zu verdoppeln
+ * @property-read string $kurznummer „002“, auch wenn „Raum 002“ eingetragen ist
  * @property string $room_type exam|preparation|waiting|lockdown|corridor
  * @property string|null $notes
  * @property int|null $seating_template_id Veraltet seit Modul 1.5, siehe seatingTemplateVariants()
@@ -50,6 +52,45 @@ class Room extends Model
         'is_active' => 'boolean',
     ];
     
+    /**
+     * Raumname mit dem Wort „Raum“ davor — aber nur, wo es fehlt.
+     *
+     * Schulen tragen als Raumnummer mal „002“, mal „Raum 002“ und mal
+     * „Turnhalle“ ein. Ein fest davorgesetztes „Raum“ ergab dann „Raum Raum
+     * 002“. Alle Ausgaben im Fließtext gehen deshalb über diese Methode.
+     */
+    public static function mitWort(?string $nummer): string
+    {
+        $nummer = trim((string) $nummer);
+
+        if ($nummer === '') {
+            return 'Raum ?';
+        }
+
+        // Beginnt der Eintrag mit einem ausgeschriebenen Wort (Raum, Aula,
+        // Turnhalle, Gang), trägt er seine Bezeichnung schon selbst.
+        return preg_match('/^\p{L}{4,}/u', $nummer) === 1 ? $nummer : 'Raum ' . $nummer;
+    }
+
+    /** Raumname ohne führendes „Raum“ — für Stellen, an denen „Raum:“ schon davorsteht. */
+    public static function ohneWort(?string $nummer): string
+    {
+        $nummer = trim((string) $nummer);
+        $kurz = trim((string) preg_replace('/^raum\b[\s:.\-]*/iu', '', $nummer));
+
+        return $kurz === '' ? ($nummer === '' ? '?' : $nummer) : $kurz;
+    }
+
+    public function getBezeichnungAttribute(): string
+    {
+        return self::mitWort($this->room_number);
+    }
+
+    public function getKurznummerAttribute(): string
+    {
+        return self::ohneWort($this->room_number);
+    }
+
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);

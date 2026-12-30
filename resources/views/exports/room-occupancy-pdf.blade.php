@@ -166,7 +166,7 @@
             
             <div class="header">
                 <h1>Raumbelegungsplan</h1>
-                <div class="room-title">Raum {{ $roomData['room']->room_number }}</div>
+                <div class="room-title">{{ $roomData['room']->bezeichnung }}</div>
                 <div class="week-info">
                     Woche {{ $weekNum }}: {{ $weekData['start']->locale('de')->translatedFormat('D, d.m.Y') }} - {{ $weekData['end']->locale('de')->translatedFormat('D, d.m.Y') }}
                 </div>
@@ -223,7 +223,7 @@
             </table>
             
             <div class="footer">
-                Erstellt am {{ now()->format('d.m.Y H:i') }} Uhr | Raum {{ $roomData['room']->room_number }} - Woche {{ $weekNum }}
+                Erstellt am {{ now()->format('d.m.Y H:i') }} Uhr | {{ $roomData['room']->bezeichnung }} - Woche {{ $weekNum }}
             </div>
         @endforeach
     @endforeach

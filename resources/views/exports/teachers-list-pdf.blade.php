@@ -194,7 +194,7 @@
                         @foreach($teacher->examsAsExaminer as $assignment)
                             <tr>
                                 <td class="date-cell">{{ $assignment->timeSlot?->date?->locale('de')->translatedFormat('D, d.m.Y') ?? '—' }}</td>
-                                <td class="time-cell">{{ $assignment->timeSlot?->exam_start_time ?? '—' }}</td>
+                                <td class="time-cell">{{ $assignment->timeSlot ? substr((string) $assignment->timeSlot->exam_start_time, 0, 5) : '—' }}</td>
                                 <td>{{ $assignment->studentExam->getStudentName() }} <span style="color:#6b7280">({{ $assignment->studentExam->getSubjectLabel() }})</span></td>
                                 <td class="subject-cell">{{ $assignment->studentExam->course?->subject?->code ?? '—' }}</td>
                                 <td>{{ $assignment->studentExam->assessor ? $assignment->studentExam->assessor->shortcode : '—' }}</td>
@@ -222,7 +222,7 @@
                         @foreach($teacher->examsAsAssessor as $assignment)
                             <tr>
                                 <td class="date-cell">{{ $assignment->timeSlot?->date?->locale('de')->translatedFormat('D, d.m.Y') ?? '—' }}</td>
-                                <td class="time-cell">{{ $assignment->timeSlot?->exam_start_time ?? '—' }}</td>
+                                <td class="time-cell">{{ $assignment->timeSlot ? substr((string) $assignment->timeSlot->exam_start_time, 0, 5) : '—' }}</td>
                                 <td>{{ $assignment->studentExam->getStudentName() }} <span style="color:#6b7280">({{ $assignment->studentExam->getSubjectLabel() }})</span></td>
                                 <td class="subject-cell">{{ $assignment->studentExam->course?->subject?->code ?? '—' }}</td>
                                 <td>{{ $assignment->studentExam->examiner?->shortcode ?? '—' }}</td>

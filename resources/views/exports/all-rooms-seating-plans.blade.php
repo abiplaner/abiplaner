@@ -155,7 +155,7 @@ function buildSeatTdAll($cell, $seatNumbers) {
 
 <div class="header">
     <div class="exam-info">{!! $examInfoLine !!}</div>
-    <h1>Sitzplan &ndash; Raum {{ $room->room_number }}</h1>
+    <h1>Sitzplan &ndash; {{ $room->bezeichnung }}</h1>
     <div class="sub">
         <strong>Belegt:</strong> {{ $regularCount }} Sch&uuml;ler{{ $externCount > 0 ? ' + ' . $externCount . ' extern' : '' }}{{ $guestCount > 0 ? ' + ' . $guestCount . ' Gast/G&auml;ste' : '' }}
         &nbsp;&nbsp;<strong>Vorlage:</strong> {{ $layout->name }}

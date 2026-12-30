@@ -21,7 +21,7 @@
                 @foreach($roomsWithPrep as $dayRoom)
                     <div class="mb-3 ml-4">
                         <div class="text-xs text-gray-500 mb-1">
-                            Vorbereitungsraum: {{ $dayRoom->prepRoom?->room_number ?? '–' }}
+                            Vorbereitungsraum: {{ $dayRoom->prepRoom?->kurznummer ?? '–' }}
                         </div>
 
                         {{-- Bestehende Aufsichten --}}

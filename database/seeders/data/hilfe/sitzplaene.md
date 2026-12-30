@@ -66,4 +66,5 @@ Nummerierung zustande kommt, steht im Kapitel *Räume und Sitzvorlagen*.
 
 Je Raum: **Sitzplan vorne**, **Sitzplan hinten**, **Platzkarten**,
 **Schülerliste**. Für den ganzen Tag gibt es dieselben Ausdrucke gesammelt, dazu
-ein Gesamt-PDF aller Raumsitzpläne.
+ein Gesamt-PDF aller Raumsitzpläne. Räume ohne vergebene Plätze haben keine
+Platzkarten und fehlen dort.

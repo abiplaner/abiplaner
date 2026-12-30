@@ -138,7 +138,7 @@
             @if($teacherShortcode) ({{ $teacherShortcode }}) @endif
             &ndash; {{ $assignment->course->getLevelDisplayName() }}
         </p>
-        <p><strong>Raum:</strong> {{ $assignment->room->room_number }}</p>
+        <p><strong>Raum:</strong> {{ $assignment->room->kurznummer }}</p>
         <p><strong>Anzahl Schüler:</strong> {{ $students->count() }}</p>
         @if($assignment->notes)
             <p><strong>Hinweise:</strong> {{ $assignment->notes }}</p>

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <title>Sitzplan - Raum {{ $room->room_number }}</title>
+    <title>Sitzplan - {{ $room->bezeichnung }}</title>
     <style>
         * { box-sizing: border-box; }
         body { font-family: 'DejaVu Sans', sans-serif; font-size: 8pt; line-height: 1.3; color: #333; margin: 8px; }
@@ -196,12 +196,12 @@
 @endphp
 <div class="header">
     <div class="exam-info">{!! $examInfoLine !!}</div>
-    <h1>Sitzplan &ndash; Raum {{ $room->room_number }}</h1>
+    <h1>Sitzplan &ndash; {{ $room->bezeichnung }}</h1>
 </div>
 
 <div class="info-box">
     <p>
-        <strong>Raum:</strong> {{ $room->room_number }}
+        <strong>Raum:</strong> {{ $room->kurznummer }}
         &nbsp;&nbsp;<strong>Kapazit&auml;t:</strong> {{ $layout->getTotalCapacity() }} Pl&auml;tze
         @php
             $regularCount = $assignments->sum(fn($a) => $a->seatAssignments->whereNotNull('student_id')->count());
@@ -296,7 +296,7 @@
 
 <div class="header">
     <div class="exam-info">{!! $examInfoLine !!}</div>
-    <h1>Sitzplan &ndash; Raum {{ $room->room_number }}</h1>
+    <h1>Sitzplan &ndash; {{ $room->bezeichnung }}</h1>
 </div>
 
 <div class="course-legend">

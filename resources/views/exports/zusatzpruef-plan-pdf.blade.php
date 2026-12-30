@@ -358,7 +358,7 @@ function zpTeacherName(?\App\Models\Teacher $teacher): string {
                             @foreach($rows as $idx => $row)
                                 <tr>
                                     @if($idx === 0)
-                                        <td class="auf-room" rowspan="{{ count($rows) }}">Raum {{ $prepNr }}</td>
+                                        <td class="auf-room" rowspan="{{ count($rows) }}">{{ \App\Models\Room::mitWort((string) $prepNr) }}</td>
                                     @endif
                                     <td class="auf-time">{{ $row['time'] }} Uhr</td>
                                     <td class="auf-names">{{ $row['names'] }}</td>

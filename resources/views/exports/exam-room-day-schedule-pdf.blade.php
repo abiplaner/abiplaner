@@ -202,7 +202,7 @@
                 @if($school)
                     <div class="school-name">{{ $school->name }}</div>
                 @endif
-                <div class="room-title">Prüfungsraum {{ $page['room']->room_number }}</div>
+                <div class="room-title">Prüfungsraum {{ $page['room']->kurznummer }}</div>
                 <div class="date-line">
                     {{ $page['date']->locale('de')->isoFormat('dddd, D. MMMM YYYY') }}
                     &nbsp;·&nbsp; Woche {{ $page['week'] }}
@@ -248,13 +248,13 @@
                 <tr>
                     {{-- Vorbereitungszeit --}}
                     <td class="time-cell">
-                        {{ $slot->prep_start_time }}<br>
-                        <span class="time-sub">bis {{ $slot->prep_end_time }}</span>
+                        {{ substr((string) $slot->prep_start_time, 0, 5) }}<br>
+                        <span class="time-sub">bis {{ substr((string) $slot->prep_end_time, 0, 5) }}</span>
                     </td>
                     {{-- Prüfungszeit --}}
                     <td class="time-cell">
-                        {{ $slot->exam_start_time }}<br>
-                        <span class="time-sub">bis {{ $slot->exam_end_time }}</span>
+                        {{ substr((string) $slot->exam_start_time, 0, 5) }}<br>
+                        <span class="time-sub">bis {{ substr((string) $slot->exam_end_time, 0, 5) }}</span>
                     </td>
                     {{-- Prüfling & Fach --}}
                     <td>

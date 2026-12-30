@@ -242,10 +242,10 @@ class ColloquiumPlanExport implements FromArray, ShouldAutoSize, WithStyles, Wit
             // ── Aufsicht-Info (Vorb.-/Warteraum) ─────────────────────────────
             $parts = [];
             if ($prepRooms->isNotEmpty()) {
-                $parts[] = 'Vorbereitungsraum: ' . $prepRooms->pluck('room_number')->join(', ');
+                $parts[] = 'Vorbereitungsraum: ' . $prepRooms->map(fn ($r) => $r->kurznummer)->join(', ');
             }
             if ($waitRooms->isNotEmpty()) {
-                $parts[] = 'Warteraum: ' . $waitRooms->pluck('room_number')->join(', ');
+                $parts[] = 'Warteraum: ' . $waitRooms->map(fn ($r) => $r->kurznummer)->join(', ');
             }
             if ($parts) {
                 $infoRow    = array_fill(0, $colCount, null);
@@ -257,7 +257,7 @@ class ColloquiumPlanExport implements FromArray, ShouldAutoSize, WithStyles, Wit
             // ── Spalten-Header (Raum + Prüfer-Team) ──────────────────────────
             $headerCols = ['Vorbereitungszeit', 'Prüfungszeit'];
             foreach ($columns as $col) {
-                $lines = ['Raum ' . ($col['room']->room_number ?? '?')];
+                $lines = [\App\Models\Room::mitWort($col['room']->room_number ?? null)];
                 foreach ($col['courses'] as $courseInfo) {
                     $lines[] = '── ' . ($courseInfo['subjectLabel'] ?? '');
                     $lines[] = 'P: ' . ($courseInfo['examiner']->lastname ?? '–');

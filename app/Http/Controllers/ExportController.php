@@ -429,7 +429,7 @@ class ExportController extends Controller
             $viewSuffix = $view === 'back' ? '_hinten' : '_vorne';
             $filename = sprintf(
                 'Sitzplan_Raum_%s_%s%s%s_%s.pdf',
-                $room->room_number,
+                $room->kurznummer,
                 str_replace(['/', '\\'], '-', $writtenExamYearDate->subject->code ?? 'Sammeltag'),
                 $hasHv ? '_HV' : '',
                 $viewSuffix,
@@ -520,6 +520,12 @@ class ExportController extends Controller
                     'is_hv'        => $isHv,
                 ]);
             }
+        }
+
+        // Ohne vergebene Plätze gibt es keine Karten. Früher stand der Raum dann
+        // als leere Seite im Tages-PDF.
+        if ($allSeatAssignments->isEmpty()) {
+            return null;
         }
 
         return [
@@ -623,14 +629,14 @@ class ExportController extends Controller
             $data = $this->buildRoomSeatCardsPageData($writtenExamYearDate, $room, $request->boolean('hv'));
 
             if ($data === null) {
-                return redirect()->back()->with('error', 'Keine Zuordnungen für diesen Raum gefunden.');
+                return redirect()->back()->with('error', 'Für diesen Raum sind noch keine Sitzplätze vergeben.');
             }
 
             $pdf = Pdf::loadView('exports.room-seat-cards', $data)->setPaper('a4', 'landscape');
 
             $filename = sprintf(
                 'Platzkarten_Raum_%s_%s_%s.pdf',
-                $room->room_number,
+                $room->kurznummer,
                 $this->getExamDateSubjectString($writtenExamYearDate),
                 $writtenExamYearDate->exam_date->format('Y-m-d')
             );
@@ -659,7 +665,7 @@ class ExportController extends Controller
 
             $filename = sprintf(
                 'Schuelerliste_Raum_%s_%s_%s.pdf',
-                $room->room_number,
+                $room->kurznummer,
                 $this->getExamDateSubjectString($writtenExamYearDate),
                 $writtenExamYearDate->exam_date->format('Y-m-d')
             );
@@ -1779,7 +1785,7 @@ class ExportController extends Controller
         return $this->buildDayRoomPagesPdf(
             $day,
             fn ($refDate, $room, $isHv) => $this->buildRoomSeatCardsPageData($refDate, $room, $isHv),
-            'Keine Platzkarten für diesen Tag gefunden.',
+            'Für diesen Tag sind noch keine Sitzplätze vergeben – es gibt keine Platzkarten zu drucken.',
             'Fehler beim Export der Tages-Platzkarten',
             'exports.room-seat-cards',
             'landscape',

@@ -175,7 +175,7 @@
     
     {{-- Info-Box --}}
     <div class="info-box">
-        <p><strong>Raum:</strong> {{ $assignment->room->room_number }}</p>
+        <p><strong>Raum:</strong> {{ $assignment->room->kurznummer }}</p>
         <p>
             <strong>Kurs:</strong> {{ $assignment->course->course_code }}
             @if($assignment->course->teacher)
@@ -244,7 +244,7 @@
     
     {{-- Info-Box (Wiederholung) --}}
     <div class="info-box">
-        <p><strong>Raum:</strong> {{ $assignment->room->room_number }}</p>
+        <p><strong>Raum:</strong> {{ $assignment->room->kurznummer }}</p>
         <p>
             <strong>Kurs:</strong> {{ $assignment->course->course_code }}
             @if($assignment->course->teacher)
