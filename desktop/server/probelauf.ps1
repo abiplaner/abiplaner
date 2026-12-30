@@ -41,6 +41,25 @@ function WarteAuf([string]$Url) {
     return $false
 }
 
+# Wie der Dienst artisan aufruft (umgebung() in dienst.rs), nur mit Ausgabe hier.
+function Artisan([string[]]$Argumente) {
+    $env:APP_ENV = 'production'
+    $env:APP_KEY = (Get-Content (Join-Path $Daten 'app-key') -Raw).Trim()
+    $env:ABIPLANER_DATENBANK = Join-Path $Daten 'abiplaner.sqlite'
+    $env:ABIPLANER_WINDOWS_DIENST = 'true'
+    $env:LARAVEL_STORAGE_PATH = Join-Path $Daten 'storage'
+    $env:CACHE_STORE = 'file'
+    $env:PHPRC = Join-Path $Programm 'laufzeit'
+    Push-Location (Join-Path $Programm 'app')
+    try { return (& (Join-Path $Programm 'laufzeit\php.exe') artisan @Argumente --no-interaction --no-ansi | Out-String) }
+    finally {
+        Pop-Location
+        foreach ($v in 'APP_ENV', 'APP_KEY', 'ABIPLANER_DATENBANK', 'ABIPLANER_WINDOWS_DIENST', 'LARAVEL_STORAGE_PATH', 'CACHE_STORE', 'PHPRC') {
+            Remove-Item "Env:$v" -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 try {
     if ($Vorgaenger) {
         Ok 'Vorgaenger installiert' ((Installiere @("/NAMEN=$Name", '/PORT=8443') $Vorgaenger) -eq 0)
@@ -68,6 +87,8 @@ try {
         Ok 'Einrichtungscode erhalten' ((Get-Content (Join-Path $Daten 'storage\app\private\einrichtungscode.txt') -Raw) -eq $Alt.Code)
         Ok 'Datenbank nicht neu angelegt' ((Get-Item (Join-Path $Daten 'abiplaner.sqlite')).CreationTimeUtc -eq $Alt.Db)
         Ok 'Einstellungen erhalten' ((Get-Content (Join-Path $Daten 'server.conf') -Raw) -eq $Alt.Conf)
+        $Migrationen = Artisan @('migrate:status')
+        Ok 'Datenbank auf dem neuen Stand' ($Migrationen -match 'add_verteilung_id_to_supervisions' -and $Migrationen -notmatch 'Pending')
         Ok 'Status nennt den Programmstand' ((& $Exe status | Out-String) -match [regex]::Escape($Stand.Trim()))
         & $Exe entfernen --mit-daten
         Ok 'Vorgaenger wieder entfernt' ($LASTEXITCODE -eq 0 -and -not (Test-Path $Daten))
@@ -143,6 +164,11 @@ try {
     Ok 'geplante Aufgaben laufen' (Test-Path (Join-Path $Daten 'protokolle\aufgaben.txt'))
     $Fehler = Select-String -Path (Join-Path $Daten 'protokolle\aufgaben.txt') -Pattern 'Exception|Fatal' -Quiet
     Ok 'geplante Aufgaben ohne Fehler' (-not $Fehler)
+
+    # Hinweis auf neue Versionen: echte Abfrage ueber HTTPS
+    $Hinweis = Artisan @('abiplaner:version-pruefen', '--sofort')
+    Write-Host "    $($Hinweis.Trim())"
+    Ok 'Suche nach neuen Versionen erreicht abiplaner-bayern.de' ($Hinweis -match 'ist aktuell|Neue Version')
 
     # Update ohne Angaben: Einstellungen, Daten und Zertifikat bleiben
     $Schluessel = Get-Content (Join-Path $Daten 'app-key') -Raw

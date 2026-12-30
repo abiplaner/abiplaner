@@ -92,6 +92,9 @@ class VersionsHinweisService
                 ->withOptions(array_filter([
                     'proxy' => config('abiplaner.internet_proxy') ?: null,
                     'allow_redirects' => ['max' => 5, 'protocols' => ['https']],
+                    // PHP für Windows bringt keine Stammzertifikate mit: die von
+                    // Windows nehmen, auch wegen eigener Zertifikate im Schulnetz.
+                    'curl' => PHP_OS_FAMILY === 'Windows' ? [CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA] : null,
                 ]))
                 ->get(self::ADRESSE);
             $daten = $antwort->successful() ? $antwort->json() : null;
