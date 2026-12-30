@@ -323,6 +323,7 @@
                     </h3>
                     <ul class="marker:text-blue-500">
                         <li><strong>Der Browser zeigt die Startseite des Schulnetzes oder gar nichts:</strong> Klappt die Adresse auf dem Server selbst, sperrt das Netz. Geben Sie der IT die Liste aus Abschnitt 1.</li>
+                        <li><strong>Nur auf dem Server selbst klappt es, andere Rechner bekommen eine Zeitüberschreitung:</strong> Windows stuft das Netz oft als „öffentlich“ ein und sperrt es dann. Auf dem Server umstellen: Windows-Einstellungen → Netzwerk und Internet → Eigenschaften der Verbindung → „Privates Netzwerk“. In einer Windows-Domäne ist das nicht nötig.</li>
                         <li><strong>Der Browser warnt vor dem Zertifikat:</strong> Auf diesem Rechner fehlt das Stammzertifikat, oder die Adresse enthält einen anderen Namen als bei der Installation.</li>
                         <li><strong>„Port 443 ist schon belegt“:</strong> Dort läuft ein anderer Webserver, unter Windows Server oft IIS. Beenden Sie ihn oder wählen Sie Port 8443; die Adresse endet dann auf <code>:8443</code>.</li>
                         <li><strong>Der Dienst startet nicht:</strong> Startmenü <em>Abiplaner-Server → Status und Einrichtungscode</em> zeigt den letzten Fehler.</li>

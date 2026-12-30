@@ -333,8 +333,11 @@ pub fn port_frei(port: u16) -> Result<(), String> {
     if antwortet(port) {
         return Err(format!("Port {port} ist schon von einem anderen Programm belegt (unter Windows Server oft IIS)."));
     }
-    std::net::TcpListener::bind(("0.0.0.0", port))
-        .map(|_| ())
+    // Nur belegen, nicht lauschen: Sobald ein Programm lauscht, fragt die
+    // Windows-Firewall, ob sie es zulassen soll.
+    let adresse = SocketAddr::from(([0, 0, 0, 0], port));
+    socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None)
+        .and_then(|s| s.bind(&adresse.into()))
         .map_err(|f| format!("Port {port} lässt sich nicht öffnen: {f}"))
 }
 

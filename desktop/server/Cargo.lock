@@ -15,6 +15,7 @@ name = "abiplaner-server"
 version = "1.0.4"
 dependencies = [
  "abiplaner-gemeinsam",
+ "socket2",
  "windows-service",
  "windows-sys",
 ]
@@ -60,6 +61,16 @@ name = "r-efi"
 version = "5.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
+
+[[package]]
+name = "socket2"
+version = "0.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
 
 [[package]]
 name = "wasip2"

@@ -1,11 +1,14 @@
 # Installiert den Abiplaner-Server auf DIESEM Rechner, prueft ihn und entfernt
 # ihn wieder MIT ALLEN DATEN. Nur fuer Wegwerf-Rechner (GitHub Actions).
 #
-#   powershell -File desktop\server\probelauf.ps1 -Wegwerfrechner
+#   powershell -File desktop\server\probelauf.ps1 -Wegwerfrechner [-Vorgaenger alt\Abiplaner-Server-Setup.exe]
+#
+# -Vorgaenger: zuerst diesen aelteren Installer ausfuehren und mit dem neuen
+# aktualisieren.
 #
 # Ohne Umlaute, siehe desktop\bauen.ps1.
 #Requires -RunAsAdministrator
-param([switch]$Wegwerfrechner)
+param([switch]$Wegwerfrechner, [string]$Vorgaenger = '')
 $ErrorActionPreference = 'Stop'
 if (-not $Wegwerfrechner) { throw 'Loescht am Ende alle Daten des Abiplaner-Servers. Nur mit -Wegwerfrechner.' }
 
@@ -20,8 +23,8 @@ function Ok([string]$Was, [bool]$Bedingung) {
     if (-not $Bedingung) { throw "FEHLGESCHLAGEN: $Was" }
     Write-Host "ok  $Was" -ForegroundColor Green
 }
-function Installiere([string[]]$Argumente) {
-    $p = Start-Process -FilePath $Setup -ArgumentList (@('/S') + $Argumente) -Wait -PassThru
+function Installiere([string[]]$Argumente, [string]$Datei = $Setup) {
+    $p = Start-Process -FilePath $Datei -ArgumentList (@('/S') + $Argumente) -Wait -PassThru
     return $p.ExitCode
 }
 function Antwort([string]$Url) {
@@ -39,6 +42,37 @@ function WarteAuf([string]$Url) {
 }
 
 try {
+    if ($Vorgaenger) {
+        Ok 'Vorgaenger installiert' ((Installiere @("/NAMEN=$Name", '/PORT=8443') $Vorgaenger) -eq 0)
+        Ok 'Vorgaenger laeuft' (WarteAuf "https://${Name}:8443/up")
+        $Alt = @{
+            Stand = Get-Content (Join-Path $Programm 'app\VERSION') -Raw
+            Exe = (Get-FileHash $Exe).Hash
+            Db = (Get-Item (Join-Path $Daten 'abiplaner.sqlite')).CreationTimeUtc
+            Key = Get-Content (Join-Path $Daten 'app-key') -Raw
+            Ca = (Get-FileHash (Join-Path $Daten 'https\abiplaner-ca.crt')).Hash
+            Code = Get-Content (Join-Path $Daten 'storage\app\private\einrichtungscode.txt') -Raw
+            Conf = Get-Content (Join-Path $Daten 'server.conf') -Raw
+        }
+        Set-Content (Join-Path $Programm 'app\veraltet.txt') 'x'
+        Ok 'Update vom Vorgaenger' ((Installiere @()) -eq 0)
+        Ok 'nach dem Update erreichbar, Zertifikat gilt' (WarteAuf "https://${Name}:8443/up")
+        Ok 'Dienst laeuft nach dem Update' ((Get-Service $Dienst).Status -eq 'Running')
+        $Stand = Get-Content (Join-Path $Programm 'app\VERSION') -Raw
+        Write-Host "    $($Alt.Stand.Trim()) -> $($Stand.Trim())"
+        Ok 'Anwendung ersetzt' ($Stand -ne $Alt.Stand)
+        Ok 'Dienstprogramm ersetzt' ((Get-FileHash $Exe).Hash -ne $Alt.Exe)
+        Ok 'keine alten Dateien uebrig' (-not (Test-Path (Join-Path $Programm 'app\veraltet.txt')))
+        Ok 'Schluessel erhalten' ((Get-Content (Join-Path $Daten 'app-key') -Raw) -eq $Alt.Key)
+        Ok 'Stammzertifikat erhalten' ((Get-FileHash (Join-Path $Daten 'https\abiplaner-ca.crt')).Hash -eq $Alt.Ca)
+        Ok 'Einrichtungscode erhalten' ((Get-Content (Join-Path $Daten 'storage\app\private\einrichtungscode.txt') -Raw) -eq $Alt.Code)
+        Ok 'Datenbank nicht neu angelegt' ((Get-Item (Join-Path $Daten 'abiplaner.sqlite')).CreationTimeUtc -eq $Alt.Db)
+        Ok 'Einstellungen erhalten' ((Get-Content (Join-Path $Daten 'server.conf') -Raw) -eq $Alt.Conf)
+        Ok 'Status nennt den Programmstand' ((& $Exe status | Out-String) -match [regex]::Escape($Stand.Trim()))
+        & $Exe entfernen --mit-daten
+        Ok 'Vorgaenger wieder entfernt' ($LASTEXITCODE -eq 0 -and -not (Test-Path $Daten))
+    }
+
     # Fehler muessen gemeldet werden, ohne etwas zu veraendern
     Ok 'falsche Angaben werden abgelehnt' ((Installiere @('/HTTPS=quatsch')) -ne 0)
     $Lauscher = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Any, 8443)
@@ -64,6 +98,24 @@ try {
     $Status = & $Exe status | Out-String
     Write-Host $Status
     Ok 'Status zeigt den Einrichtungscode' ($Status -match 'Einrichtungscode: [A-Z0-9]{5}-[A-Z0-9]{5}')
+
+    # Startmenue: beide Eintraege fragen selbst nach Adminrechten (sonst zwei Fenster)
+    $Menue = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Abiplaner-Server'
+    foreach ($Eintrag in 'Status und Einrichtungscode', 'Passwort neu setzen') {
+        $Bytes = [System.IO.File]::ReadAllBytes((Join-Path $Menue "$Eintrag.lnk"))
+        Ok "Startmenue: $Eintrag als Administrator" (($Bytes[0x15] -band 0x20) -ne 0)
+        $Ziel = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $Menue "$Eintrag.lnk")).TargetPath
+        Ok "Startmenue: $Eintrag zeigt auf das Programm" ($Ziel -eq $Exe)
+    }
+
+    # Verdeckte Passworteingabe unter Windows (von "Passwort neu setzen" gebraucht)
+    Ok 'Hilfsprogramm fuer die Passworteingabe liegt bei' (Test-Path (Join-Path $Programm 'app\vendor\symfony\console\Resources\bin\hiddeninput.exe'))
+
+    # Oeffentliches Netz: Status warnt, privat nicht
+    Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Public
+    Ok 'Status warnt bei oeffentlichem Netz' ((& $Exe status | Out-String) -match 'ACHTUNG')
+    Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private
+    Ok 'Status warnt nicht bei privatem Netz' ((& $Exe status | Out-String) -notmatch 'ACHTUNG')
 
     # Geordnetes Ende: FrankenPHP darf nicht abgeschossen werden muessen
     $Beginn = Get-Date

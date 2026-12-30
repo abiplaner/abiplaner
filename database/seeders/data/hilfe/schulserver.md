@@ -25,6 +25,13 @@ Der Server startet mit dem Rechner, auch ohne Anmeldung. Der Rechner darf nicht
 in den Ruhezustand gehen: Sonst kann niemand arbeiten, und die nächtliche
 Sicherung fällt aus.
 
+## Andere Rechner erreichen den Server nicht
+
+Klappt die Adresse nur auf dem Server selbst, stuft Windows dort das Netz
+vermutlich als „öffentlich“ ein und sperrt es. Stellen Sie es auf dem Server um:
+Windows-Einstellungen → Netzwerk und Internet → Eigenschaften der Verbindung →
+**Privates Netzwerk**. „Status und Einrichtungscode“ weist darauf hin.
+
 ## Der Browser warnt vor dem Zertifikat
 
 Dann fehlt auf diesem Rechner das Stammzertifikat `abiplaner-ca.crt`, oder in

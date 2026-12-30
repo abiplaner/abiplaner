@@ -53,6 +53,7 @@ Var Proxys
 Var Vertrauen
 Var Adresse
 Var Code
+Var Netz
 Var Fehlgeschlagen
 Var hArt
 Var hNamen
@@ -83,6 +84,21 @@ Page custom SeiteFertig
   ${GetOptions} $R9 "/${NAME}=" $R8
   ${IfNot} ${Errors}
     StrCpy ${VAR} $R8
+  ${EndIf}
+!macroend
+
+; Häkchen „Als Administrator ausführen“ in der Verknüpfung: Byte 0x15, Bit 0x20
+; (LinkFlags, RunAsUser). Sonst blitzt vor der Abfrage ein zweites Fenster auf.
+!macro AlsAdministrator DATEI
+  ClearErrors
+  FileOpen $0 "${DATEI}" a
+  ${IfNot} ${Errors}
+    FileSeek $0 0x15
+    FileReadByte $0 $1
+    IntOp $1 $1 | 0x20
+    FileSeek $0 0x15
+    FileWriteByte $0 $1
+    FileClose $0
   ${EndIf}
 !macroend
 
@@ -407,7 +423,9 @@ Section "Abiplaner-Server"
 
   CreateDirectory "${MENUE}"
   CreateShortcut "${MENUE}\Status und Einrichtungscode.lnk" "$INSTDIR\abiplaner-server.exe" "status --warten" "$INSTDIR\abiplaner.ico"
+  !insertmacro AlsAdministrator "${MENUE}\Status und Einrichtungscode.lnk"
   CreateShortcut "${MENUE}\Passwort neu setzen.lnk" "$INSTDIR\abiplaner-server.exe" "passwort --warten" "$INSTDIR\abiplaner.ico"
+  !insertmacro AlsAdministrator "${MENUE}\Passwort neu setzen.lnk"
 
   Call Argumente
   Delete "$PLUGINSDIR\ergebnis.ini"
@@ -422,6 +440,7 @@ Section "Abiplaner-Server"
   ${EndIf}
   ReadINIStr $Adresse "$PLUGINSDIR\ergebnis.ini" "Abiplaner" "Adresse"
   ReadINIStr $Code "$PLUGINSDIR\ergebnis.ini" "Abiplaner" "Code"
+  ReadINIStr $Netz "$PLUGINSDIR\ergebnis.ini" "Abiplaner" "Netz"
 
   WriteINIStr "${MENUE}\Abiplaner öffnen.url" "InternetShortcut" "URL" "$Adresse"
   WriteINIStr "$DESKTOP\Abiplaner (Schulserver).url" "InternetShortcut" "URL" "$Adresse"
@@ -461,12 +480,20 @@ Function SeiteFertig
       ${NSD_CreateText} 62u 17u 100u 12u "$Code"
       Pop $0
       SendMessage $0 ${EM_SETREADONLY} 1 0
-      ${NSD_CreateLabel} 0 34u 100% 27u "Bitte notieren: Der Assistent im Browser fragt danach, wenn Sie die Schule anlegen. Sie finden ihn später auch im Startmenü unter Abiplaner-Server, „Status und Einrichtungscode“."
+      ${NSD_CreateLabel} 0 34u 100% 27u "Bitte notieren: Der Assistent im Browser fragt danach, wenn Sie die Schule anlegen. Sie finden ihn später auch hier: Start → Alle Apps → Abiplaner-Server → „Status und Einrichtungscode“."
+      Pop $0
+    ${Else}
+      ${NSD_CreateLabel} 0 34u 100% 27u "Zustand und Passwort-Hilfe finden Sie hier: Start → Alle Apps → Abiplaner-Server."
       Pop $0
     ${EndIf}
     ${If} $Art == "intern"
       ${NSD_CreateLabel} 0 66u 100% 36u "Stammzertifikat für die übrigen Rechner:$\r$\n$INSTDIR\abiplaner-ca.crt$\r$\nAnleitung: abiplaner-bayern.de/schulserver"
       Pop $0
+    ${EndIf}
+    ${If} $Netz != ""
+      ${NSD_CreateLabel} 0 103u 100% 37u "Achtung: Andere Rechner erreichen den Server noch nicht. Windows stuft das Netz „$Netz“ als öffentlich ein. Umstellen: Windows-Einstellungen → Netzwerk und Internet → Eigenschaften der Verbindung → „Privates Netzwerk“."
+      Pop $0
+      SetCtlColors $0 0xB00000 transparent
     ${EndIf}
   ${EndIf}
   GetDlgItem $0 $HWNDPARENT 1

@@ -252,6 +252,7 @@ fn einrichten(argumente: &[String]) -> Result<(), String> {
         ini_schreiben(&datei, &[
             ("Adresse", &einstellungen::adresse(&werte)),
             ("Code", &orte.einrichtungscode().unwrap_or_default()),
+            ("Netz", &oeffentliches_netz().unwrap_or_default()),
         ])?;
     }
     println!("Fertig: {}", einstellungen::adresse(&werte));
@@ -444,6 +445,23 @@ fn firewall_oeffnen(orte: &Orte, ports: &[u16]) -> Result<(), String> {
     }
 }
 
+/// Name des Netzes, wenn Windows es als „öffentlich“ einstuft: Dann gilt die
+/// Firewall-Regel dort nicht, und kein anderer Rechner erreicht den Server.
+/// Betrachtet werden nur Netze mit Standardgateway, denn virtuelle Adapter
+/// (Hyper-V u. a.) gelten oft als öffentlich, ohne dass es etwas ausmacht.
+fn oeffentliches_netz() -> Option<String> {
+    const ABFRAGE: &str = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; \
+        $weg = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0','::/0' -ErrorAction SilentlyContinue).InterfaceIndex; \
+        Get-NetConnectionProfile | Where-Object { [int]$_.NetworkCategory -eq 0 -and (-not $weg -or $weg -contains $_.InterfaceIndex) } | \
+        Select-Object -First 1 -ExpandProperty Name";
+    let ausgabe = kommando(&system32("WindowsPowerShell\\v1.0\\powershell.exe"))
+        .args(["-NoProfile", "-NonInteractive", "-Command", ABFRAGE])
+        .output()
+        .ok()?;
+    let name = String::from_utf8_lossy(&ausgabe.stdout).trim_start_matches('\u{feff}').trim().to_string();
+    (!name.is_empty()).then_some(name)
+}
+
 fn firewall_schliessen() {
     // Scheitert, wenn es die Regel noch nicht gibt.
     let _ = kommando(&system32("netsh.exe"))
@@ -527,7 +545,27 @@ fn passwort(argumente: &[String]) -> Result<(), String> {
         return if erhoeht { Err("Kein Zugriff auf den Datenordner.".into()) } else { als_administrator("passwort --erhoeht --warten") };
     }
     let rest: Vec<String> = argumente.iter().filter(|a| !["--erhoeht", "--warten"].contains(&a.as_str())).cloned().collect();
+    konsole_vorbereiten();
+    println!("Neues Passwort setzen – einen Moment bitte ...\n");
     dienst::passwort_setzen(&orte, &rest)
+}
+
+/// Ein Mausklick ins Fenster hielte sonst die Ausgabe an („Auswählen“ im
+/// Titel), und PHP schreibt UTF-8.
+fn konsole_vorbereiten() {
+    use windows_sys::Win32::System::Console::{
+        GetConsoleMode, GetStdHandle, SetConsoleMode, SetConsoleOutputCP, SetConsoleTitleW, ENABLE_EXTENDED_FLAGS,
+        ENABLE_QUICK_EDIT_MODE, STD_INPUT_HANDLE,
+    };
+    unsafe {
+        SetConsoleTitleW(breit("Abiplaner-Server: Passwort neu setzen".as_ref()).as_ptr());
+        SetConsoleOutputCP(65001);
+        let eingabe = GetStdHandle(STD_INPUT_HANDLE);
+        let mut modus = 0;
+        if GetConsoleMode(eingabe, &mut modus) != 0 {
+            SetConsoleMode(eingabe, (modus & !ENABLE_QUICK_EDIT_MODE) | ENABLE_EXTENDED_FLAGS);
+        }
+    }
 }
 
 fn status(argumente: &[String]) -> Result<(), String> {
@@ -545,6 +583,10 @@ fn status(argumente: &[String]) -> Result<(), String> {
     let laeuft = dienst.query_status().is_ok_and(|s| s.current_state == ServiceState::Running);
     let bereit = laeuft && dienst::antwortet(einstellungen::hauptport(&werte));
     println!("Abiplaner-Server {}", env!("CARGO_PKG_VERSION"));
+    // Unterscheidet Testbuilds mit gleicher Versionsnummer (git describe).
+    if let Ok(stand) = fs::read_to_string(orte.programm.join("app/VERSION")) {
+        println!("Programmstand:    {}", stand.trim());
+    }
     println!("Zustand:          {}", match (laeuft, bereit) {
         (true, true) => "läuft",
         (true, false) => "startet gerade oder hat ein Problem",
@@ -553,7 +595,15 @@ fn status(argumente: &[String]) -> Result<(), String> {
     println!("Adresse:          {}", einstellungen::adresse(&werte));
     match orte.einrichtungscode() {
         Some(code) => println!("Einrichtungscode: {code}"),
-        None => println!("Einrichtungscode: keiner nötig, die Schule ist eingerichtet (oder der Server startet noch)"),
+        None if bereit => println!("Einrichtungscode: keiner nötig, die Schule ist eingerichtet"),
+        None => println!("Einrichtungscode: noch unbekannt, der Server ist nicht bereit"),
+    }
+    if let Some(netz) = oeffentliches_netz() {
+        println!();
+        println!("ACHTUNG: Windows stuft das Netz „{netz}“ als öffentlich ein.");
+        println!("Andere Rechner erreichen den Server so nicht. Umstellen: Windows-Einstellungen,");
+        println!("Netzwerk und Internet, Eigenschaften der Verbindung, „Privates Netzwerk“.");
+        println!();
     }
     println!("Daten:            {}", orte.daten.display());
     println!("Protokolle:       {}", orte.protokolle().display());
@@ -582,7 +632,9 @@ fn als_administrator(argumente: &str) -> Result<(), String> {
         )
     };
     if code as usize > 32 {
-        Ok(())
+        // Alles Weitere steht im neuen Fenster; dieses hier soll nicht mit
+        // „Zum Schließen …“ stehen bleiben.
+        std::process::exit(0)
     } else {
         Err("Dafür sind Administratorrechte nötig.".into())
     }
