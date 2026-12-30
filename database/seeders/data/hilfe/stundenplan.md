@@ -18,8 +18,8 @@ Text, Tabelle *Unterricht*, Felder Klasse, Lehrer, Fach/Kurs, Raum, Tag, Stunde)
 höchstens 10 MB. Lesen Sie vorher die **Lehrkräfte aus ASV** ein — der
 Stundenplan enthält nur ihre Kürzel, keine Namen.
 
-Dazu wählen Sie das **Schuljahr** und können auf **„Nur Oberstufe importieren
-(Q12/Q13)"** einschränken.
+Dazu wählen Sie das **Schuljahr** und können auf **„Nur Q12 und Q13
+einlesen"** einschränken.
 
 Unter **„Lehrkräfte gleichzeitig aktualisieren (nur bei Änderungen)"** können Sie
 die Datei *Lehrkräfte aus ASV* noch einmal mitgeben. Es ist dieselbe Datei wie

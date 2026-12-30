@@ -461,7 +461,7 @@ class ImportWegTest extends TenantTestCase
             'absences.import.form' => ['name="files[]"', 'CSV-Export aus dem Infoportal'],
             'lk-wahlen.import' => ['name="csv_file"', 'Die CSV-Datei muss folgendes Format haben'],
             'wseminar-wahlen.import' => ['name="csv_file"', 'Die CSV-Datei muss folgendes Format haben'],
-            'timetable.upload' => ['name="timetable_file"', 'Untis Export'],
+            'timetable.upload' => ['name="timetable_file"', 'Woher stammen die Daten?', 'Format der Stundenplan-Datei'],
         ];
 
         foreach ($seiten as $route => $reihenfolge) {

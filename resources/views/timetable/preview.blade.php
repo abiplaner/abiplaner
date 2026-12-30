@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Import-Vorschau
+                Stundenplan aus Untis: Vorschau
             </h2>
         </div>
     </x-slot>
@@ -13,7 +13,7 @@
             {{-- Statistik --}}
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">
-                    <h3 class="text-lg font-semibold mb-4">📊 Zusammenfassung</h3>
+                    <h3 class="text-lg font-semibold mb-4">Zusammenfassung</h3>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div class="bg-blue-50 p-4 rounded-lg">
                             <div class="text-2xl font-bold text-blue-600">{{ $preview['stats']['total'] }}</div>
@@ -32,20 +32,6 @@
                             <div class="text-sm text-red-700">Fehler</div>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            {{-- Optionen und Import-Knopf stehen oben, damit man sie nicht übersieht.
-                 Das Abbrechen-Formular liegt bewusst NEBEN dem Import-Formular:
-                 Darin verschachtelt verwirft es der Browser, und „Abbrechen“
-                 schickte den Import ab (29.12.2026). --}}
-            <form method="POST" action="{{ route('timetable.cancel-import') }}" id="stundenplanAbbrechen">
-                @csrf
-            </form>
-
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-                    <h3 class="text-lg font-semibold mb-4">Import durchführen</h3>
 
                     @php
                         $errorGroups = collect($preview['entries'])
@@ -62,7 +48,7 @@
                     @endphp
 
                     @if($preview['stats']['errors'] > 0)
-                        <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-4" x-data="{ open: false }">
+                        <div class="bg-red-50 border border-red-200 rounded-lg p-4 mt-4" x-data="{ open: false }">
                             <div class="flex items-center justify-between">
                                 <p class="text-sm text-red-800">
                                     ⛔ {{ $preview['stats']['errors'] }} Einträge mit Fehlern werden übersprungen.
@@ -89,7 +75,7 @@
                     @endif
 
                     @if($preview['stats']['warnings'] > 0)
-                        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4" x-data="{ open: false }">
+                        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mt-4" x-data="{ open: false }">
                             <div class="flex items-center justify-between">
                                 <p class="text-sm text-yellow-800">
                                     ⚠️ {{ $preview['stats']['warnings'] }} Einträge mit Warnungen – werden trotzdem importiert.
@@ -111,7 +97,28 @@
                             </div>
                         </div>
                     @endif
+                </div>
+            </div>
 
+            {{-- Das Abbrechen-Formular liegt bewusst NEBEN dem Import-Formular:
+                 Darin verschachtelt verwirft es der Browser, und „Abbrechen“
+                 schickte den Import ab (29.12.2026). --}}
+            <form method="POST" action="{{ route('timetable.cancel-import') }}" id="stundenplanAbbrechen">
+                @csrf
+            </form>
+
+            @php
+                $importierbar = $preview['stats']['valid'] + $preview['stats']['warnings'];
+            @endphp
+            <x-import-leiste form="stundenplanImport" abbrechen-form="stundenplanAbbrechen"
+                             :anzahl="$importierbar === 1 ? '1 Eintrag' : number_format($importierbar, 0, ',', '.') . ' Einträge'"
+                             :gesperrt="$importierbar === 0 ? 'Die Datei enthält keinen Eintrag, der sich einlesen lässt.' : null">
+                Stundenplan für das Schuljahr <strong>{{ $schoolYear }}</strong>
+            </x-import-leiste>
+
+            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+                <div class="p-6">
+                    <h3 class="text-lg font-semibold mb-4">Vor dem Import</h3>
                     <form method="POST" action="{{ route('timetable.confirm-import') }}" class="space-y-4" id="stundenplanImport">
                         @csrf
 
@@ -142,15 +149,6 @@
                     </form>
                 </div>
             </div>
-
-            @php
-                $importierbar = $preview['stats']['valid'] + $preview['stats']['warnings'];
-            @endphp
-            <x-import-leiste form="stundenplanImport" abbrechen-form="stundenplanAbbrechen"
-                             :anzahl="$importierbar === 1 ? '1 Eintrag' : number_format($importierbar, 0, ',', '.') . ' Einträge'"
-                             :gesperrt="$importierbar === 0 ? 'Die Datei enthält keinen Eintrag, der sich einlesen lässt.' : null">
-                Stundenplan für das Schuljahr <strong>{{ $schoolYear }}</strong>
-            </x-import-leiste>
 
             {{-- Kürzel, die weder in der Datenbank noch in der Lehrkräfte-Datei stehen --}}
             @php

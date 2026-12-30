@@ -3,7 +3,7 @@
         <div class="flex justify-between items-center">
             <div>
                 <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                    Niederschriften exportieren
+                    Niederschriften zum Kolloquium
                 </h2>
                 <p class="text-sm text-gray-500 mt-0.5">{{ $examPeriod->name }} – Prüfungen auswählen</p>
             </div>

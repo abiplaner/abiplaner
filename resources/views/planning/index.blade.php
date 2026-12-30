@@ -398,9 +398,19 @@
                        class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
                         🕐 Zeitslots
                     </a>
+                    <a href="{{ route('planning.niederschrift-auswahl', $examPeriod) }}"
+                       class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                        📝 Niederschriften
+                    </a>
                 </nav>
             </div>
             
+            @unlessarchive
+            @if($stats['unplanned'] > 0 && $ohneBeisitzer->isNotEmpty())
+                <div class="mb-6">@include('planning.partials._beisitzer-hinweis')</div>
+            @endif
+            @endarchive
+
             {{-- Statistiken --}}
             <div id="planning-stats" class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
                 <!-- Schüleranzahl -->

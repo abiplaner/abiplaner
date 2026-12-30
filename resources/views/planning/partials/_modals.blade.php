@@ -79,6 +79,7 @@
                                     🤖 Automatische Prüfungsplanung
                                 </h3>
                                 <div class="mt-4 space-y-4">
+                                    @include('planning.partials._beisitzer-hinweis')
                                     <div class="flex items-center">
                                         <input type="checkbox" id="clear-existing" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                                                {{ $autoScheduleSettings['clear_existing'] ? 'checked' : '' }}>
@@ -187,6 +188,10 @@
                                 class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm">
                             Schließen & Aktualisieren
                         </button>
+                        <a href="{{ route('planning.niederschrift-auswahl', $examPeriod) }}"
+                           class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 sm:mt-0 sm:w-auto sm:text-sm">
+                            Niederschriften drucken
+                        </a>
                     </div>
                 </div>
                 

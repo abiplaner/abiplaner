@@ -366,7 +366,7 @@
         document.querySelectorAll('[data-toggle-all-teachers]').forEach(
             (el) => el.addEventListener('change', () => toggleAllCheckboxes(el)));
         document.querySelectorAll('[data-update-bulk-toolbar]').forEach(
-            (el) => el.addEventListener('change', updateBulkToolbar));
+            (el) => el.addEventListener('change', () => updateBulkToolbar()));
         document.querySelectorAll('[data-load-unavailabilities]').forEach(
             (el) => el.addEventListener('change', () => loadUnavailabilities(el.value)));
         document.querySelectorAll('[data-delete-teacher]').forEach(

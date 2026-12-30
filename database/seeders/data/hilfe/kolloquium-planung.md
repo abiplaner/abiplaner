@@ -25,6 +25,12 @@ Beisitzer** und **Konflikte**. Gezählt wird nur Jahrgangsstufe 13.
 
 ## Automatische Planung
 
+**Vorher die Beisitzer einteilen:** Die Automatik vergibt Termine und Räume, aber
+keine Beisitzer. Eingeteilt werden sie unter *Abitur → Kurse*. Für externe
+Bewerber lässt sich noch kein Beisitzer eintragen. Fehlen noch welche, steht das über der Planung
+und noch einmal im Fenster der Auto-Planung, mit Kursen und Link. Starten können
+Sie trotzdem; die Automatik prüft dann nur die Prüfer auf Überschneidungen.
+
 Der Knopf öffnet ein Fenster mit diesen Einstellungen; sie werden für Ihre
 Schule gemerkt:
 
@@ -61,8 +67,8 @@ als Plätze anstehen.
 
 ## Von Hand zuweisen
 
-Per Ziehen und Ablegen. Danach fragt die Anwendung nach dem **Beisitzer**; ohne
-Auswahl können Sie ausdrücklich *ohne Beisitzer zuweisen*.
+Per Ziehen und Ablegen. Der **Beisitzer** wird dabei nicht abgefragt; er steht
+an der Prüfung und wird unter *Abitur → Kurse* eingeteilt.
 
 Drei Dinge weist sie hart ab:
 
@@ -139,6 +145,7 @@ und Excel), Planungsmatrix kompakt, Niederschriften, Aufgabenabgabe, Schüler-
 und Lehrerliste, Raum-Tagespläne, Vorbereitungsräume, Vorbereitungsprotokoll,
 Tagesübersicht Fächer und der Raumbelegungsplan.
 
-Für die **Niederschriften** gibt es eine eigene Auswahlseite mit Filtern nach
+Die **Niederschriften** stehen im Menü unter *Kolloquium → Niederschriften* und
+als eigener Reiter in der Planung. Die Auswahlseite hat Filter nach
 Prüfling, Woche, Datum, Fach, Kurs und Prüfer — damit lassen sich einzelne
 Formulare gezielt nachdrucken.

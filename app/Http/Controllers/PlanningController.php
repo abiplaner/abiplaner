@@ -294,7 +294,21 @@ class PlanningController extends Controller
             ->sortBy(fn (StudentExam $e): string => $e->getStudentName() . ' ' . $e->getSubjectLabel())
             ->values();
 
+        // Vor der Auto-Planung: Welchen Kursen fehlen noch Beisitzer? Der Beisitzer
+        // steht an der einzelnen Prüfung, eingeteilt wird er in der Kursliste.
+        $pruefungenOhneBeisitzer = StudentExam::imPruefungszeitraum($examPeriod)
+            ->where('exam_type', 'oral')
+            ->whereNull('assessor_id')
+            ->with('course:id,course_code')
+            ->get();
+        $ohneBeisitzer = $pruefungenOhneBeisitzer->filter(fn ($p) => $p->course !== null)
+            ->countBy(fn ($p) => (string) $p->course->course_code)
+            ->sortKeys();
+        $ohneBeisitzerExtern = $pruefungenOhneBeisitzer->whereNotNull('external_exam_subject_id')->count();
+
         return view('planning.index', compact(
+            'ohneBeisitzer',
+            'ohneBeisitzerExtern',
             'examPeriod',
             'unplannedExams',
             'timeSlots',
@@ -1299,7 +1313,7 @@ class PlanningController extends Controller
         foreach ($roomConflicts as $conflict) {
             $conflicts['errors'][] = [
                 'type' => 'room_conflict',
-                'message' => "Raum {$conflict->room_number} ist doppelt belegt am {$conflict->date} um {$conflict->exam_start_time}"
+                'message' => \App\Models\Room::mitWort($conflict->room_number) . " ist doppelt belegt am {$conflict->date} um {$conflict->exam_start_time}"
             ];
         }
 

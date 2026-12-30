@@ -51,7 +51,7 @@
                             </th>
                             @foreach($dayExamRooms as $room)
                                 <th class="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[200px]">
-                                    Raum {{ $room->room_number }}
+                                    {{ $room->bezeichnung }}
                                 </th>
                             @endforeach
                         </tr>
@@ -60,7 +60,7 @@
                         @foreach($daySlots as $slot)
                             <tr>
                                 <td class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900 sticky left-0 bg-white z-10">
-                                    <div class="text-sm">{{ $slot->exam_start_time }}</div>
+                                    <div class="text-sm">{{ substr((string) $slot->exam_start_time, 0, 5) }}</div>
                                     <div class="text-xs text-gray-500">Slot {{ $slot->slot_number }}</div>
                                 </td>
                                 @foreach($dayExamRooms as $room)
