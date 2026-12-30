@@ -251,8 +251,10 @@ class StudentController extends Controller
             $this->getStudentValidationMessages()
         );
 
-        // Prüfen ob external_id bereits existiert
+        // Prüfen ob external_id bereits existiert. Neu angelegte Schüler zählen
+        // zur Q13; die Nummern der Q12 laufen unabhängig davon.
         $existingStudent = Student::where('exam_period_id', $examPeriod->id)
+            ->derStufe('13')
             ->where('external_id', $validated['external_id'])
             ->first();
 
@@ -338,8 +340,10 @@ class StudentController extends Controller
             $this->getStudentValidationMessages()
         );
 
-        // Prüfen ob external_id bereits von anderem Schüler verwendet wird
+        // Prüfen ob external_id bereits von anderem Schüler verwendet wird.
+        // Nur im eigenen Jahrgang: Q12 und Q13 sind beide ab 1 durchnummeriert.
         $existingStudent = Student::where('exam_period_id', $examPeriod->id)
+            ->derStufe($student->grade ?? '13')
             ->where('external_id', $validated['external_id'])
             ->where('id', '!=', $student->id)
             ->first();

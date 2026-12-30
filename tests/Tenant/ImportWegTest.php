@@ -258,6 +258,45 @@ class ImportWegTest extends TenantTestCase
 
     // --- Ablage --------------------------------------------------------------
 
+    /** Q12 und Q13 sind in den Listen beide ab 1 durchnummeriert. */
+    public function test_schueler_laesst_sich_bei_gleicher_nummer_in_der_anderen_stufe_speichern(): void
+    {
+        $this->lehrkraefteEinlesen();
+        $this->schuelerEinlesen();
+
+        [$schueler, $anderer] = Student::query()->derStufe('13')->has('exams', '=', 5)->orderBy('id')->take(2)->get()->all();
+        Student::create([
+            'exam_period_id' => $schueler->exam_period_id,
+            'grade' => '12',
+            'external_id' => $schueler->external_id,
+            'firstname' => 'Erika',
+            'lastname' => 'Muster',
+        ]);
+
+        $schriftlich = $schueler->exams()->where('exam_type', 'written')->orderBy('id')->pluck('course_id');
+        $muendlich = $schueler->exams()->where('exam_type', 'oral')->orderBy('id')->pluck('course_id');
+        $formular = [
+            'external_id' => $schueler->external_id,
+            'firstname' => 'Geändert',
+            'lastname' => $schueler->lastname,
+            'bestanden' => '1',
+            's1_course_id' => $schriftlich[0],
+            's2_course_id' => $schriftlich[1],
+            's3_course_id' => $schriftlich[2],
+            'k1_course_id' => $muendlich[0],
+            'k2_course_id' => $muendlich[1],
+        ];
+
+        $this->put(route('students.update', $schueler), $formular)
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('students.index'));
+        $this->assertSame('Geändert', $schueler->refresh()->firstname);
+
+        // Im eigenen Jahrgang bleibt die Nummer eindeutig.
+        $this->put(route('students.update', $schueler), ['external_id' => $anderer->external_id] + $formular)
+            ->assertSessionHasErrors('external_id');
+    }
+
     public function test_temp_path_ausserhalb_der_ablage_wird_abgewiesen(): void
     {
         File::ensureDirectoryExists($this->ablage . '/app/temp');
