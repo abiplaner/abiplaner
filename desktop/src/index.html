@@ -20,20 +20,17 @@
       </p>
     </section>
 
-    <section id="auswahl" hidden>
-      <p>Wie möchten Sie Abiplaner verwenden?</p>
+    <section id="schulserver" hidden>
+      <p>Der Schulserver wird jetzt im Browser geöffnet.</p>
+      <p class="leise-text">Auf diesem Rechner war diese Adresse eingetragen. Ihre Daten liegen
+        unverändert auf dem Schulserver. Legen Sie sich im Browser am besten ein Lesezeichen an.</p>
+      <p><strong id="schulserver-adresse"></strong></p>
+      <button id="schulserver-oeffnen">Schulserver im Browser öffnen</button>
       <button id="einzelplatz" class="karte">
-        <strong>Auf diesem Rechner</strong>
-        <span>Die Daten liegen in Ihrem Benutzerprofil. Für eine Person.</span>
+        <strong>Auf diesem Rechner arbeiten</strong>
+        <span>Für eine Person, mit eigenen Daten in Ihrem Benutzerprofil. Die Daten des Schulservers
+          sind hier nicht zu sehen. Der Hinweis erscheint danach nicht mehr.</span>
       </button>
-      <div class="karte">
-        <strong>Mit dem Schulserver verbinden</strong>
-        <span>Mehrere Kolleginnen und Kollegen arbeiten gemeinsam. Die Adresse erhalten Sie von Ihrer Systembetreuung.</span>
-        <form id="server-form">
-          <input id="server-url" type="url" placeholder="http://abiplaner.schule:8080" required>
-          <button type="submit">Verbinden</button>
-        </form>
-      </div>
     </section>
 
     <section id="aktualisierung" hidden>
@@ -46,7 +43,6 @@
     <section id="fehler" hidden>
       <p class="fehler" id="fehler-text"></p>
       <button id="nochmal">Erneut versuchen</button>
-      <button id="zurueck" class="leise">Andere Verwendung wählen</button>
     </section>
   </main>
   <script src="start.js"></script>

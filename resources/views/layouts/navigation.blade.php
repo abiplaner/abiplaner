@@ -283,6 +283,7 @@
                                 {{ __('Profile') }}
                             </x-dropdown-link>
 
+                            @unless (\App\Http\Middleware\DesktopZugang::aktiv())
                             <!-- Authentication -->
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
@@ -292,6 +293,7 @@
                                     {{ __('Log Out') }}
                                 </x-dropdown-link>
                             </form>
+                            @endunless
                         </x-slot>
                     </x-dropdown>
                 </div>
@@ -517,6 +519,7 @@
                     {{ __('Profile') }}
                 </x-responsive-nav-link>
 
+                @unless (\App\Http\Middleware\DesktopZugang::aktiv())
                 <!-- Authentication -->
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
@@ -526,6 +529,7 @@
                         {{ __('Log Out') }}
                     </x-responsive-nav-link>
                 </form>
+                @endunless
             </div>
         </div>
     </div>

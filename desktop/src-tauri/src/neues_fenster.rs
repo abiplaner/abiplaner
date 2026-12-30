@@ -72,7 +72,7 @@ fn oeffnen(app: &AppHandle, url: Url) -> tauri::Result<()> {
     Ok(())
 }
 
-fn im_browser(url: &Url) {
+pub fn im_browser(url: &Url) {
     let programm = if cfg!(target_os = "windows") {
         "explorer.exe"
     } else if cfg!(target_os = "macos") {

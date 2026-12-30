@@ -25,7 +25,7 @@ class DesktopZugang
 
     /**
      * Läuft Abiplaner in der Desktop-App? Dann sitzt der Benutzer am selben
-     * Rechner wie Webserver und Datenbank (Ordner öffnen, Passwort vergessen).
+     * Rechner wie Webserver und Datenbank (Ordner öffnen, keine Anmeldung).
      */
     public static function aktiv(): bool
     {

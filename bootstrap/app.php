@@ -19,15 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Security-Checkliste M6: Nicht jedem Client blind als Proxy vertrauen.
-        // Traefik läuft im selben Docker-Netzwerk; private Docker-/RFC1918-Bereiche
-        // statt '*' eintragen, damit X-Forwarded-* Header nicht von außen gefälscht werden können.
-        $middleware->trustProxies(at: [
-            '10.0.0.0/8',
-            '172.16.0.0/12',
-            '192.168.0.0/16',
-        ]);
-        
+        // Vertrauenswürdige Proxys: config/abiplaner.php, gesetzt im
+        // AppServiceProvider (hier ist die Konfiguration noch nicht geladen).
+
         // CSP-Nonce und CSP-Header pro Request (Modul 7.2, Stufe 2). Seit dem
         // 30.08.2026 kommt der Header von hier statt aus nginx — ein statischer
         // Header kann die pro Request wechselnde Nonce nicht tragen.
@@ -44,6 +38,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\ContentSecurityPolicy::class,
             // Ohne eingerichtete Schule zum Einrichtungsassistenten.
             \App\Http\Middleware\ErsteinrichtungErzwingen::class,
+            // Einzelplatz-App: keine Anmeldemaske.
+            \App\Http\Middleware\EinzelplatzAnmeldung::class,
         ]);
 
         // Die CSP-Meldestelle bekommt ihren Rumpf vom Browser, nicht aus einem
@@ -63,6 +59,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->priority([
             \Illuminate\Session\Middleware\StartSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+            // Vor Authenticate, sonst schickt die Einzelplatz-App zur Anmeldung.
+            \App\Http\Middleware\EinzelplatzAnmeldung::class,
             \Illuminate\Auth\Middleware\Authenticate::class,
             \Illuminate\Routing\Middleware\ThrottleRequests::class,
             \Illuminate\Session\Middleware\AuthenticateSession::class,

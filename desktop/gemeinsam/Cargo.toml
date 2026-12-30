@@ -1,0 +1,11 @@
+[package]
+name = "abiplaner-gemeinsam"
+version = "0.0.0"
+description = "Was Desktop-App und Windows-Server des Abiplaners teilen"
+license = "AGPL-3.0-or-later"
+edition = "2021"
+publish = false
+
+[dependencies]
+getrandom = "0.3"
+base64 = "0.22"

@@ -77,8 +77,7 @@ freigegeben.
 oder Betreiber das ausdrücklich veranlassen. Beim Start fragt es nach einer neuen Version
 (abiplaner-bayern.de, weitergeleitet an GitHub); dabei gehen nur die technisch üblichen
 Verbindungsdaten (etwa die IP-Adresse) hinaus. Ein Update wird erst nach Klick auf „Jetzt aktualisieren“
-geladen; die Prüfung lässt sich mit `ABIPLANER_OHNE_UPDATES=1` abschalten. Im Einzelplatzbetrieb
-bleiben alle Daten im Benutzerprofil, im Schulserver-Betrieb werden sie nur mit dem eingetragenen
-Schulserver ausgetauscht. Es gibt keine Telemetrie, Analyse oder Werbung.
+geladen; die Prüfung lässt sich mit `ABIPLANER_OHNE_UPDATES=1` abschalten. Alle Daten
+bleiben im Benutzerprofil. Es gibt keine Telemetrie, Analyse oder Werbung.
 [Datenschutzerklärung](https://abiplaner-bayern.de/privacy) ·
 [Datenschutzerklärung von GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)

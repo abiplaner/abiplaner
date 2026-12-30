@@ -1,8 +1,8 @@
-// Startseite der Desktop-App: Modus wählen bzw. gespeicherten Modus starten.
+// Startseite der Desktop-App: startet Abiplaner und zeigt den Fortschritt.
 const { invoke } = window.__TAURI__.core;
 
 const zeige = (id) => {
-  for (const s of ['laden', 'auswahl', 'fehler', 'aktualisierung']) {
+  for (const s of ['laden', 'schulserver', 'fehler', 'aktualisierung']) {
     document.getElementById(s).hidden = s !== id;
   }
 };
@@ -51,15 +51,14 @@ function uhrStarten() {
 
 window.__TAURI__.event.listen('start', ({ payload }) => schrittMelden(String(payload)));
 
-async function starte(modus, serverUrl = null) {
+async function starte() {
   zeige('laden');
   document.getElementById('laden-schritte').replaceChildren();
   document.getElementById('laden-hinweis').hidden = true;
-  document.getElementById('laden-text').textContent =
-    modus === 'server' ? 'Verbindung zum Schulserver …' : 'Abiplaner wird gestartet …';
+  document.getElementById('laden-text').textContent = 'Abiplaner wird gestartet …';
   uhrStarten();
   try {
-    const adresse = await invoke('starten', { modus, serverUrl });
+    const adresse = await invoke('starten');
     window.location.replace(adresse);
   } catch (fehler) {
     clearInterval(uhr);
@@ -68,16 +67,9 @@ async function starte(modus, serverUrl = null) {
   }
 }
 
-document.getElementById('einzelplatz').addEventListener('click', () => starte('einzelplatz'));
-document.getElementById('server-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  starte('server', document.getElementById('server-url').value);
-});
+document.getElementById('einzelplatz').addEventListener('click', starte);
+document.getElementById('schulserver-oeffnen').addEventListener('click', () => invoke('schulserver_im_browser'));
 document.getElementById('nochmal').addEventListener('click', () => location.reload());
-document.getElementById('zurueck').addEventListener('click', async () => {
-  await invoke('modus_zuruecksetzen');
-  zeige('auswahl');
-});
 
 // Während einer Programm-Aktualisierung zeigt das Fenster nur den Fortschritt
 // (aktualisierung.rs navigiert hierher, nachdem der Webserver beendet ist).
@@ -104,10 +96,11 @@ function aktualisierungAnzeigen() {
     aktualisierungAnzeigen();
     return;
   }
-  const einstellungen = await invoke('einstellungen_lesen');
-  if (einstellungen.modus) {
-    starte(einstellungen.modus, einstellungen.server_url);
+  const schulserver = await invoke('frueherer_schulserver');
+  if (schulserver) {
+    document.getElementById('schulserver-adresse').textContent = schulserver;
+    zeige('schulserver');
   } else {
-    zeige('auswahl');
+    starte();
   }
 })();

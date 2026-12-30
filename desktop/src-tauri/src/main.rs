@@ -1,9 +1,9 @@
 // Abiplaner Desktop — Tauri-Hülle um die Laravel-Anwendung.
 //
-// Ablauf: Die eingebaute Startseite (src/index.html) fragt die Einstellungen
-// ab und ruft `starten` auf. Im Modus „einzelplatz“ startet die App die
-// mitgelieferte PHP-Laufzeit (FrankenPHP) auf 127.0.0.1, im Modus „server“
-// öffnet sie den Schulserver (Docker). Beim Beenden stoppt sie den Webserver.
+// Ablauf: Die eingebaute Startseite (src/index.html) ruft `starten` auf. Die
+// App startet dann die mitgelieferte PHP-Laufzeit (FrankenPHP) auf 127.0.0.1
+// und beendet sie beim Schließen. Der Schulserver (Docker) läuft im Browser;
+// wer bis 1.0.4 hier einen eingetragen hatte, bekommt einen Hinweis.
 // Parallel sucht sie nach einer neuen Programmversion (aktualisierung.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -31,9 +31,9 @@ fn main() {
         .manage(laufzeit::Zustand::default())
         .manage(download::Laufend::default())
         .invoke_handler(tauri::generate_handler![
-            laufzeit::einstellungen_lesen,
+            laufzeit::frueherer_schulserver,
+            laufzeit::schulserver_im_browser,
             laufzeit::starten,
-            laufzeit::modus_zuruecksetzen,
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]

@@ -1,16 +1,20 @@
 //! Start und Stopp der eingebauten Laravel-Instanz.
 
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
+#[cfg(not(target_os = "windows"))]
+use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use base64::Engine;
+use abiplaner_gemeinsam::{
+    app_schluessel, frankenphp, kommando, ohne_unc, opcache_ordner, ordner_anlegen, protokoll, zufall_bytes,
+};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, Url};
 
 #[derive(Default)]
 pub struct Zustand {
@@ -22,12 +26,26 @@ pub struct Zustand {
     aktualisierung: std::sync::atomic::AtomicBool,
 }
 
-/// Was die Startseite sich merkt (einstellungen.json im Datenordner).
+/// einstellungen.json im Datenordner. Bis Version 1.0.4 konnte die App auch
+/// einen Schulserver anzeigen ("server" samt Adresse); der läuft jetzt im
+/// Browser. Gelesen wird die Datei nur noch, um solche Rechner zu erkennen.
 #[derive(Serialize, Deserialize, Default, Clone)]
-pub struct Einstellungen {
-    /// "einzelplatz" | "server" | None (noch nicht gewählt)
-    pub modus: Option<String>,
-    pub server_url: Option<String>,
+struct Einstellungen {
+    /// "einzelplatz" | "server" (bis 1.0.4) | None
+    modus: Option<String>,
+    server_url: Option<String>,
+}
+
+impl Einstellungen {
+    /// Die eingetragene Adresse, wenn dieser Rechner mit einem Schulserver
+    /// verbunden war. Nur http(s): Sie geht an den Browser des Systems.
+    fn schulserver(&self) -> Option<Url> {
+        if self.modus.as_deref() != Some("server") {
+            return None;
+        }
+        let url = Url::parse(self.server_url.as_deref()?.trim()).ok()?;
+        matches!(url.scheme(), "http" | "https").then_some(url)
+    }
 }
 
 /// Datenordner — bewusst NICHT der App-Datenordner von Tauri (benannt nach
@@ -63,41 +81,29 @@ fn schreib_einstellungen(e: &Einstellungen) -> Result<(), String> {
     fs::write(einstellungen_datei(), text).map_err(|f| format!("Einstellungen: {f}"))
 }
 
+/// Adresse des früher eingetragenen Schulservers, sonst null. Die Startseite
+/// fragt dann nach, statt stillschweigend mit einer leeren Schule zu beginnen.
 #[tauri::command]
-pub fn einstellungen_lesen() -> Einstellungen {
-    lies_einstellungen()
+pub fn frueherer_schulserver() -> Option<String> {
+    lies_einstellungen().schulserver().map(String::from)
 }
 
+/// Öffnet den früher eingetragenen Schulserver im Browser des Systems.
 #[tauri::command]
-pub fn modus_zuruecksetzen() -> Result<(), String> {
-    schreib_einstellungen(&Einstellungen::default())
-}
-
-/// Startet im gewählten Modus und liefert die Adresse, die das Fenster öffnen soll.
-#[tauri::command]
-pub async fn starten(
-    app: AppHandle,
-    modus: String,
-    server_url: Option<String>,
-) -> Result<String, String> {
-    match modus.as_str() {
-        "server" => {
-            let url = server_url.unwrap_or_default().trim().trim_end_matches('/').to_string();
-            if !(url.starts_with("http://") || url.starts_with("https://")) {
-                return Err("Bitte die Adresse des Schulservers mit http:// oder https:// angeben.".into());
-            }
-            schreib_einstellungen(&Einstellungen { modus: Some(modus), server_url: Some(url.clone()) })?;
-            Ok(url)
-        }
-        "einzelplatz" => {
-            schreib_einstellungen(&Einstellungen { modus: Some(modus), server_url: None })?;
-            let app2 = app.clone();
-            tauri::async_runtime::spawn_blocking(move || einzelplatz_starten(&app2))
-                .await
-                .map_err(|f| f.to_string())?
-        }
-        anders => Err(format!("Unbekannter Modus: {anders}")),
+pub fn schulserver_im_browser() {
+    if let Some(url) = lies_einstellungen().schulserver() {
+        crate::neues_fenster::im_browser(&url);
     }
+}
+
+/// Startet Abiplaner auf diesem Rechner und liefert die Adresse, die das
+/// Fenster öffnen soll.
+#[tauri::command]
+pub async fn starten(app: AppHandle) -> Result<String, String> {
+    schreib_einstellungen(&Einstellungen { modus: Some("einzelplatz".into()), server_url: None })?;
+    tauri::async_runtime::spawn_blocking(move || einzelplatz_starten(&app))
+        .await
+        .map_err(|f| f.to_string())?
 }
 
 /// Vor einer Aktualisierung: einen laufenden Start abwarten, dann den
@@ -174,88 +180,10 @@ fn ist_unsere_laufzeit(pid: u32, _laufzeit: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Ordner für den OPcache-Dateicache (siehe desktop/laufzeit/php.ini), je
-/// Programmversion getrennt, damit nach Updates kein Ballast liegen bleibt:
-/// Ordner früherer Versionen werden entfernt. In Entwicklungs-Builds aus.
-fn opcache_ordner(app: &AppHandle, daten: &Path) -> String {
-    if cfg!(debug_assertions) {
-        return String::new();
-    }
-    let basis = daten.join("opcache");
-    let version = app.package_info().version.to_string();
-    if let Ok(eintraege) = fs::read_dir(&basis) {
-        for eintrag in eintraege.flatten() {
-            if eintrag.file_name().to_string_lossy() != version {
-                let _ = fs::remove_dir_all(eintrag.path());
-            }
-        }
-    }
-    let ordner = basis.join(version);
-    match fs::create_dir_all(&ordner) {
-        Ok(()) => ordner.to_string_lossy().to_string(),
-        Err(_) => String::new(), // ohne Cache geht es auch, nur langsamer
-    }
-}
-
-fn zufall_bytes<const N: usize>() -> Result<[u8; N], String> {
-    let mut puffer = [0u8; N];
-    getrandom::fill(&mut puffer).map_err(|f| format!("Zufallszahlen: {f}"))?;
-    Ok(puffer)
-}
-
-/// Windows liefert Programmpfade teils als `\\?\C:\…`. PHP, Caddy und
-/// Laravel kommen mit diesem Präfix nicht zurecht.
-fn ohne_unc(pfad: PathBuf) -> PathBuf {
-    let gekuerzt = pfad
-        .to_string_lossy()
-        .strip_prefix(r"\\?\")
-        .filter(|rest| !rest.starts_with("UNC\\"))
-        .map(PathBuf::from);
-    gekuerzt.unwrap_or(pfad)
-}
-
 fn freier_port() -> Result<u16, String> {
     let lauscher = TcpListener::bind("127.0.0.1:0").map_err(|f| format!("Kein freier Port: {f}"))?;
     let port = lauscher.local_addr().map_err(|f| f.to_string())?.port();
     Ok(port)
-}
-
-/// APP_KEY einmal erzeugen und im Datenordner aufheben — ein neuer Schlüssel
-/// machte alle 2FA-Einrichtungen und Sitzungen unbrauchbar.
-fn app_schluessel(daten: &Path) -> Result<String, String> {
-    let datei = daten.join("app-key");
-    if let Ok(vorhanden) = fs::read_to_string(&datei) {
-        let vorhanden = vorhanden.trim().to_string();
-        if vorhanden.starts_with("base64:") {
-            return Ok(vorhanden);
-        }
-    }
-    let neu = format!(
-        "base64:{}",
-        base64::engine::general_purpose::STANDARD.encode(zufall_bytes::<32>()?)
-    );
-    fs::write(&datei, &neu).map_err(|f| format!("Schlüssel: {f}"))?;
-    Ok(neu)
-}
-
-fn protokoll(daten: &Path, name: &str) -> Result<fs::File, String> {
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(daten.join(name))
-        .map_err(|f| format!("Protokoll {name}: {f}"))
-}
-
-fn kommando(programm: &Path) -> Command {
-    #[allow(unused_mut)]
-    let mut befehl = Command::new(programm);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        befehl.creation_flags(CREATE_NO_WINDOW);
-    }
-    befehl
 }
 
 fn einzelplatz_starten(app: &AppHandle) -> Result<String, String> {
@@ -271,7 +199,7 @@ fn einzelplatz_starten(app: &AppHandle) -> Result<String, String> {
     let ressourcen = ohne_unc(app.path().resource_dir().map_err(|f| format!("Programmordner: {f}"))?);
     let anwendung = ressourcen.join("app");
     let laufzeit = ressourcen.join("laufzeit");
-    let php = laufzeit.join(if cfg!(target_os = "windows") { "frankenphp.exe" } else { "frankenphp" });
+    let php = frankenphp(&laufzeit);
     if !php.exists() {
         return Err(format!("PHP-Laufzeit fehlt: {}", php.display()));
     }
@@ -279,9 +207,7 @@ fn einzelplatz_starten(app: &AppHandle) -> Result<String, String> {
     verwaisten_server_beenden(&laufzeit);
 
     let daten = datenordner();
-    for unter in ["storage/app", "storage/logs", "storage/framework/cache", "storage/framework/sessions", "storage/framework/views", "caddy"] {
-        fs::create_dir_all(daten.join(unter)).map_err(|f| format!("Datenordner: {f}"))?;
-    }
+    ordner_anlegen(&daten)?;
 
     let port = freier_port()?;
     let token: String = zufall_bytes::<24>()?.iter().map(|b| format!("{b:02x}")).collect();
@@ -307,7 +233,7 @@ fn einzelplatz_starten(app: &AppHandle) -> Result<String, String> {
         ("XDG_CONFIG_HOME", pfad(&daten.join("caddy"))),
         ("XDG_DATA_HOME", pfad(&daten.join("caddy"))),
         ("PHPRC", pfad(&laufzeit)),
-        ("ABIPLANER_OPCACHE", opcache_ordner(app, &daten)),
+        ("ABIPLANER_OPCACHE", opcache_ordner(&app.package_info().version.to_string(), &daten)),
     ];
 
     // 1. Datenbank vorbereiten (sichert vor Updates, migriert, Stammdaten).
@@ -418,4 +344,31 @@ fn abrufen(adresse: SocketAddr, pfad: &str, cookie: Option<&str>) -> Option<Stri
         })
         .find(|c| c.starts_with("abiplaner_desktop="))
         .and_then(|c| c.split(';').next().map(str::to_string))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn aus(text: &str) -> Option<String> {
+        serde_json::from_str::<Einstellungen>(text).unwrap().schulserver().map(String::from)
+    }
+
+    #[test]
+    fn nur_ein_eingetragener_schulserver_wird_erkannt() {
+        assert_eq!(
+            aus(r#"{"modus":"server","server_url":"http://abiplaner.schule:8080"}"#).as_deref(),
+            Some("http://abiplaner.schule:8080/")
+        );
+        assert_eq!(aus(r#"{"modus":"einzelplatz","server_url":null}"#), None);
+        assert_eq!(aus(r#"{"modus":"einzelplatz","server_url":"http://alt"}"#), None);
+        assert_eq!(aus("{}"), None);
+    }
+
+    #[test]
+    fn nur_webadressen_gehen_an_den_browser() {
+        assert_eq!(aus(r#"{"modus":"server","server_url":"file:///etc/passwd"}"#), None);
+        assert_eq!(aus(r#"{"modus":"server","server_url":"unsinn"}"#), None);
+        assert_eq!(aus(r#"{"modus":"server","server_url":null}"#), None);
+    }
 }
