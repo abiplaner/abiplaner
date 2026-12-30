@@ -167,13 +167,43 @@ class EinzelplatzVerwaltungTest extends TenantTestCase
     public function test_der_befehl_setzt_ein_passwort_und_macht_zum_schuladmin(): void
     {
         $this->artisan('abiplaner:passwort', ['email' => $this->planer->email, '--admin' => true])
-            ->expectsQuestion('Neues Passwort', 'Befehl-Passwort-2026')
+            ->expectsQuestion('Neues Passwort (die Eingabe bleibt unsichtbar)', 'Befehl-Passwort-2026')
             ->expectsQuestion('Passwort wiederholen', 'Befehl-Passwort-2026')
             ->assertExitCode(0);
 
         $planer = $this->planer->fresh();
         $this->assertTrue($planer?->isAdmin());
         $this->assertTrue(Hash::check('Befehl-Passwort-2026', (string) $planer?->password));
+    }
+
+    public function test_ein_tippfehler_legt_kein_konto_an(): void
+    {
+        $this->artisan('abiplaner:passwort', ['email' => 'tippfehler@example.test'])
+            ->expectsOutputToContain($this->planer->email)
+            ->expectsQuestion('Neues Konto anlegen? (ja/nein)', 'nein')
+            ->expectsQuestion('E-Mail-Adresse des Kontos (leer = abbrechen)', $this->planer->email)
+            ->expectsQuestion('Neues Passwort (die Eingabe bleibt unsichtbar)', 'kurz')
+            ->expectsQuestion('Passwort wiederholen', 'anders')
+            ->expectsQuestion('Neues Passwort (die Eingabe bleibt unsichtbar)', 'Zweiter-Versuch-2026')
+            ->expectsQuestion('Passwort wiederholen', 'Zweiter-Versuch-2026')
+            ->assertExitCode(0);
+
+        $this->assertFalse(User::query()->where('email', 'tippfehler@example.test')->exists());
+        $this->assertTrue(Hash::check('Zweiter-Versuch-2026', (string) $this->planer->fresh()?->password));
+        $this->assertFalse((bool) $this->planer->fresh()?->isAdmin());
+    }
+
+    public function test_ohne_schuladmin_wird_ein_neues_konto_schuladmin(): void
+    {
+        User::query()->where('role', 'admin')->update(['role' => 'planner']);
+
+        $this->artisan('abiplaner:passwort', ['email' => 'neu@example.test'])
+            ->expectsQuestion('Neues Konto anlegen? (ja/nein)', 'ja')
+            ->expectsQuestion('Neues Passwort (die Eingabe bleibt unsichtbar)', 'Neues-Konto-2026')
+            ->expectsQuestion('Passwort wiederholen', 'Neues-Konto-2026')
+            ->assertExitCode(0);
+
+        $this->assertTrue(User::query()->where('email', 'neu@example.test')->sole()->isAdmin());
     }
 
     // --- Rollen ------------------------------------------------------------
