@@ -70,3 +70,11 @@ Schedule::command('data:anonymize')
     ->onFailure(function () {
         \Illuminate\Support\Facades\Log::error('data:anonymize ist gescheitert');
     });
+
+// Neue Version? Nur Schulserver. Der Befehl prüft selbst, ob ein Tag vorbei
+// ist; stündlich, damit auch ein nachts ausgeschalteter Server drankommt. Die
+// Minute ist je Installation anders, sonst fragten alle gleichzeitig.
+Schedule::command('abiplaner:version-pruefen')
+    ->hourlyAt(crc32((string) config('app.key')) % 60)
+    ->when(fn (): bool => app(\App\Services\VersionsHinweisService::class)->art() !== null)
+    ->withoutOverlapping();

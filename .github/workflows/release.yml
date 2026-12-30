@@ -55,6 +55,8 @@ jobs:
           [ "$v" = "$c" ] || { echo "::error::tauri.conf.json ($v) und Cargo.toml ($c) haben verschiedene Versionen"; exit 1; }
           s="$(sed -n 's/^version = "\(.*\)"/\1/p' desktop/server/Cargo.toml | head -1)"
           [ "$v" = "$s" ] || { echo "::error::tauri.conf.json ($v) und desktop/server/Cargo.toml ($s) haben verschiedene Versionen"; exit 1; }
+          p="$(sed -n "s/^ *'version' => '\(.*\)',/\1/p" config/abiplaner.php)"
+          [ "$v" = "$p" ] || { echo "::error::tauri.conf.json ($v) und config/abiplaner.php ($p) haben verschiedene Versionen"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
             echo "::error::Tag $GITHUB_REF_NAME passt nicht zur Version $v in tauri.conf.json"; exit 1
           fi

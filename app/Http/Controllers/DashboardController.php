@@ -164,10 +164,12 @@ class DashboardController extends Controller
             fn (array $item) => $item['gruppe'] === \App\Services\SetupChecklistService::GRUPPE_EINLESEN
         ));
 
+        $versionshinweis = app(\App\Services\VersionsHinweisService::class)->hinweisFuer($user);
+
         return view('dashboard', compact(
             'examPeriods', 'activeExamPeriod', 'stats',
             'upcomingEvents', 'lastBackup', 'schoolName', 'setupProgress',
-            'importe'
+            'importe', 'versionshinweis'
         ));
     }
 

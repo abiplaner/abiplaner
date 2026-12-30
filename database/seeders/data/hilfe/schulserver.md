@@ -2,6 +2,7 @@
 titel: Schulserver betreiben
 gruppe: Weitere Aufgaben
 reihenfolge: 655
+routen: admin.version
 stichworte: schulserver, server, dienst, windows, docker, https, zertifikat, stammzertifikat, update, umzug, passwort vergessen, einrichtungscode
 ---
 
@@ -40,6 +41,15 @@ unter Windows in `C:\Program Files\Abiplaner-Server`. Verteilen Sie sie am
 besten per Gruppenrichtlinie an alle Rechner.
 
 ## Neue Version einspielen
+
+Der Server fragt einmal am Tag bei abiplaner-bayern.de nach, ob es eine neue
+Version gibt. Dann sieht der Schuladmin auf der Startseite einen Hinweis mit den
+Neuerungen. Er lässt sich für diese Version ausblenden. Unter **Verwaltung →
+Version** stehen die installierte Version und die letzte Prüfung; dort können Sie
+auch sofort prüfen oder die tägliche Nachfrage ausschalten. Daten der Schule
+überträgt der Server dabei nicht.
+
+Installiert wird nie von selbst:
 
 - **Windows:** das neue Installationsprogramm ausführen. Einstellungen und Daten
   bleiben erhalten.

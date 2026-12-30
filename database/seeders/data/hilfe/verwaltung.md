@@ -26,6 +26,10 @@ genauso wie Planer und haben zusätzlich diese Punkte:
   u. a.), oben nach Schuljahr auswählbar.
 - **Sicherungen** — siehe *Datensicherung*; dort lässt sich Abiplaner auch
   komplett zurücksetzen.
+- **Nach Updates suchen** (nur in der Desktop-App) — zeigt die installierte
+  Version und sucht auf Knopfdruck nach einer neuen. Bei jedem Start sucht
+  Abiplaner ohnehin. Am Schulserver heißt der Punkt **Version**, siehe
+  *Schulserver betreiben*.
 
 ## Hilfe
 

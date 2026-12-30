@@ -141,7 +141,7 @@
                         <li>ein DNS-Eintrag für den Namen des Servers</li>
                         <li>eine Ausnahme im Internet-Proxy der Browser, damit die Adresse direkt aufgerufen wird. Fehlt sie, erscheint oft nur die Startseite des Schulnetzes.</li>
                         <li>das Stammzertifikat des Servers auf allen Rechnern (Abschnitt 4), wenn kein anderes Zertifikat vorhanden ist</li>
-                        <li>Der Server selbst braucht im Betrieb keinen Internetzugang (Ausnahme: Let’s Encrypt).</li>
+                        <li>Der Server selbst braucht im Betrieb keinen Internetzugang (Ausnahme: Let’s Encrypt). Für den Hinweis auf neue Versionen genügt ausgehend HTTPS zu <code>abiplaner-bayern.de</code>, <code>github.com</code> und <code>*.githubusercontent.com</code>. Führt der Weg über einen Proxy, kommt die Zeile <code>HTTPS_PROXY=http://proxy.schule.local:3128</code> in die <code>.env</code> (Docker) oder in <code>C:\ProgramData\Abiplaner-Server\server.conf</code> (Windows, danach den Dienst neu starten).</li>
                     </ul>
                 </div>
                 <div id="windows" class="my-10">
@@ -257,7 +257,7 @@
                         <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">5</span>
                         Aktualisieren
                     </h3>
-                    <p>Der Schulserver aktualisiert sich nicht selbst. Neue Versionen stehen auf <a href="https://github.com/abiplaner/abiplaner/releases/latest" rel="noopener">GitHub</a>. Vor jeder Änderung an der Datenbank legt er eine Sicherung an.</p>
+                    <p>Der Schulserver sieht einmal am Tag nach, ob es eine neue Version gibt, und zeigt sie dem Schuladmin auf der Startseite. Er installiert sie nicht selbst. Ohne Internetzugang sehen Sie bitte auf <a href="https://github.com/abiplaner/abiplaner/releases/latest" rel="noopener">GitHub</a> nach. Vor jeder Änderung an der Datenbank legt er eine Sicherung an.</p>
                     <ul class="marker:text-blue-500">
                         <li><strong>Windows:</strong> das neue Installationsprogramm laden und ausführen. Einstellungen und Daten bleiben; der Server ist kurz nicht erreichbar.</li>
                         <li><strong>Docker:</strong> im Ordner mit der <code>compose.yaml</code>:</li>

@@ -14,6 +14,22 @@
 
 
 
+            {{-- ===== NEUE VERSION (Schulserver, nur Schuladmin) ===== --}}
+            @if ($versionshinweis !== null)
+                <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-900">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <p class="font-semibold">Neue Version {{ $versionshinweis['version'] }}
+                            <span class="font-normal text-sm">· installiert ist {{ $versionshinweis['installiert'] }}</span></p>
+                        <form method="POST" action="{{ route('admin.version.ausblenden') }}">
+                            @csrf
+                            <input type="hidden" name="version" value="{{ $versionshinweis['version'] }}">
+                            <button type="submit" class="text-xs font-medium text-blue-700 hover:text-blue-900">Für diese Version ausblenden</button>
+                        </form>
+                    </div>
+                    @include('admin.version-teile.anleitung', ['art' => $versionshinweis['art'], 'neuerungen' => $versionshinweis['neuerungen']])
+                </div>
+            @endif
+
             {{-- ===== IMPORTE (23.11.2026) =====
                  Die drei Dateien, ohne die nicht geplant werden kann. Erscheint,
                  solange eine davon fehlt — nach dem Schuljahreswechsel also wieder. --}}

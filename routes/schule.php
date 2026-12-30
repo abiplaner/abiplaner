@@ -223,6 +223,7 @@ Route::middleware($middleware)->group(function () {
             Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
             Route::post('/backups/create', [BackupController::class, 'create'])->name('backups.create');
             Route::post('/backups/restore', [BackupController::class, 'restore'])->name('backups.restore');
+            Route::post('/backups/einlesen', [BackupController::class, 'einlesen'])->name('backups.einlesen');
             Route::post('/backups/delete', [BackupController::class, 'delete'])->name('backups.delete');
             Route::post('/backups/download', [BackupController::class, 'download'])->name('backups.download');
             Route::post('/backups/ordner', [BackupController::class, 'ordnerOeffnen'])->name('backups.ordner');
@@ -614,18 +615,26 @@ Route::middleware($middleware)->group(function () {
             Route::get('/supervisions', [\App\Http\Controllers\SupervisionDistributionController::class, 'index'])
                 ->name('supervisions.index');
 
-            Route::get('/dates/{writtenExamYearDate}/supervisions', [\App\Http\Controllers\SupervisionDistributionController::class, 'show'])
-                ->name('supervisions.show');
             Route::get('/dates/{writtenExamYearDate}/supervisions/plan', [\App\Http\Controllers\SupervisionDistributionController::class, 'plan'])
                 ->name('supervisions.plan');
             Route::post('/dates/{writtenExamYearDate}/supervisions/assign-teacher', [\App\Http\Controllers\SupervisionDistributionController::class, 'assignTeacher'])
                 ->name('supervisions.assign-teacher');
             Route::delete('/dates/{writtenExamYearDate}/supervisions/{supervision}/unassign', [\App\Http\Controllers\SupervisionDistributionController::class, 'unassignTeacher'])
                 ->name('supervisions.unassign-teacher');
-            Route::post('/dates/{writtenExamYearDate}/assignments/{assignment}/set-required-supervisors', [\App\Http\Controllers\SupervisionDistributionController::class, 'setRequiredSupervisors'])
+            Route::post('/dates/{writtenExamYearDate}/assignments/{writtenExamAssignment}/set-required-supervisors', [\App\Http\Controllers\SupervisionDistributionController::class, 'setRequiredSupervisors'])
                 ->name('supervisions.set-required');
-            Route::post('/dates/{writtenExamYearDate}/supervisions/auto-distribute', [\App\Http\Controllers\SupervisionDistributionController::class, 'autoDistribute'])
-                ->name('supervisions.auto-distribute');
+            Route::patch('/dates/{writtenExamYearDate}/supervisions/{supervision}/replace', [\App\Http\Controllers\SupervisionDistributionController::class, 'replaceTeacher'])
+                ->name('supervisions.replace-teacher');
+
+            // Automatische Verteilung: Vorschlag → übernehmen → als Ganzes zurücknehmen
+            Route::post('/dates/{writtenExamYearDate}/supervisions/vorschlag', [\App\Http\Controllers\SupervisionDistributionController::class, 'vorschlag'])
+                ->name('supervisions.vorschlag');
+            Route::post('/dates/{writtenExamYearDate}/supervisions/vorschlag/uebernehmen', [\App\Http\Controllers\SupervisionDistributionController::class, 'vorschlagUebernehmen'])
+                ->name('supervisions.vorschlag.uebernehmen');
+            Route::post('/dates/{writtenExamYearDate}/supervisions/vorschlag/verwerfen', [\App\Http\Controllers\SupervisionDistributionController::class, 'vorschlagVerwerfen'])
+                ->name('supervisions.vorschlag.verwerfen');
+            Route::post('/dates/{writtenExamYearDate}/supervisions/verteilung/zuruecknehmen', [\App\Http\Controllers\SupervisionDistributionController::class, 'verteilungZuruecknehmen'])
+                ->name('supervisions.verteilung.zuruecknehmen');
             Route::delete('/dates/{writtenExamYearDate}/supervisions/clear', [\App\Http\Controllers\SupervisionDistributionController::class, 'clear'])
                 ->name('supervisions.clear');
 

@@ -65,15 +65,26 @@ fn fenster_oeffnen(app: &tauri::App) -> tauri::Result<()> {
         .find(|f| f.label == "main")
         .ok_or(tauri::Error::WindowNotFound)?;
     let griff = app.handle().clone();
+    let suchgriff = app.handle().clone();
     tauri::WebviewWindowBuilder::from_config(app.handle(), einstellungen)?
         .on_download(download::ereignis)
+        .on_navigation(move |url| {
+            // „Nach Updates suchen“ in der Verwaltung: Die Laravel-Seiten dürfen
+            // keine App-Befehle aufrufen, deshalb meldet sich der Knopf als Link.
+            let suche = aktualisierung::ist_suche(url);
+            if suche {
+                aktualisierung::auf_wunsch(&suchgriff);
+            }
+            !suche
+        })
         .on_new_window(move |url, _merkmale| neues_fenster::anfrage(&griff, url))
         .build()?;
     Ok(())
 }
 
 /// macOS: Standardmenü plus „Nach Updates suchen …“ im Programm-Menü.
-/// (Windows und Linux haben kein Programm-Menü; dort prüft die App bei jedem Start.)
+/// (Windows und Linux haben kein Programm-Menü; dort und auf dem Mac gibt es
+/// zusätzlich „Verwaltung → Nach Updates suchen“.)
 #[cfg(target_os = "macos")]
 fn menue_mit_aktualisierung(app: &mut tauri::App) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};

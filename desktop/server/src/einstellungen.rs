@@ -14,7 +14,7 @@ const KOPF: &str = "\
 
 /// Was gesetzt werden darf. Alles andere in der Datei bleibt ohne Wirkung —
 /// vor allem ABIPLANER_DESKTOP_TOKEN, das die Anmeldung abschalten würde.
-const ERLAUBT: [&str; 10] = [
+const ERLAUBT: [&str; 11] = [
     "ABIPLANER_HTTPS",
     "ABIPLANER_NAMEN",
     "ABIPLANER_URL",
@@ -25,7 +25,12 @@ const ERLAUBT: [&str; 10] = [
     "ABIPLANER_SCHLUESSEL",
     "ABIPLANER_EMAIL",
     "ABIPLANER_PROXYS",
+    INTERNET_PROXY,
 ];
+
+/// Proxy der Schule für ausgehende Verbindungen (Suche nach neuen Versionen).
+/// Fragt der Installer nicht ab; ein Eintrag von Hand übersteht Updates.
+pub const INTERNET_PROXY: &str = "HTTPS_PROXY";
 
 pub type Werte = BTreeMap<String, String>;
 

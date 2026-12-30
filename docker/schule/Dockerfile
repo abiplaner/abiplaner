@@ -46,6 +46,7 @@ COPY docker/schule/start.sh /usr/local/bin/abiplaner-start
 # Alles Veränderliche liegt in /data (Datenbank, Sicherungen, storage,
 # Schlüssel) — ein Update tauscht nur das Image aus.
 ENV APP_ENV=production \
+    ABIPLANER_INSTALLATION=docker \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     SESSION_DRIVER=database \

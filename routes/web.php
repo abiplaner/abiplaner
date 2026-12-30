@@ -65,7 +65,18 @@ Route::middleware(['auth', 'verified', 'track.last-page'])->group(function () {
     // Verwaltung (nur Schuladmin). Security-Checkliste M1: Rollenprüfung via
     // Middleware statt nur im Controller.
     Route::middleware(\App\Http\Middleware\CheckRole::class . ':admin')->prefix('admin')->name('admin.')->group(function () {
-        Route::resource('users', \App\Http\Controllers\UserController::class);
+        // Installierte Version und Hinweis auf neue (nur Schulserver)
+        Route::controller(\App\Http\Controllers\VersionController::class)->prefix('version')->name('version.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            // Pfad steht auch in desktop/src-tauri/src/aktualisierung.rs.
+            Route::get('/desktop-updates-suchen', 'desktopSuche')->name('desktop-suche');
+            Route::post('/pruefen', 'pruefen')->middleware('throttle:6,1')->name('pruefen');
+            Route::post('/schalten', 'schalten')->name('schalten');
+            Route::post('/ausblenden', 'ausblenden')->name('ausblenden');
+        });
+
+        // Ohne show: Eine Detailseite gab es nie, der Aufruf endete mit Fehler 500.
+        Route::resource('users', \App\Http\Controllers\UserController::class)->except(['show']);
 
         // 2FA-Reset durch Admin (Nutzer hat TOTP-App verloren bzw. Geräte zurücksetzen)
         Route::post('users/{user}/two-factor/reset', [\App\Http\Controllers\UserController::class, 'resetTwoFactor'])

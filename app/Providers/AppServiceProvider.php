@@ -37,6 +37,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // „Angemeldet bleiben“: Laravel meldet dann ohne Anmeldeseite an. Alle
+        // anderen Wege vermerken die Anmeldung selbst (nach dem zweiten Faktor).
+        \Illuminate\Support\Facades\Event::listen(function (\Illuminate\Auth\Events\Login $ereignis): void {
+            if ($ereignis->user instanceof \App\Models\User && \Illuminate\Support\Facades\Auth::guard('web')->viaRemember()) {
+                $ereignis->user->anmeldungVermerken();
+            }
+        });
+
         // Security-Checkliste M6: Nicht jedem Client blind als Proxy vertrauen,
         // sonst lassen sich X-Forwarded-*-Angaben von außen fälschen.
         $proxys = preg_split('/[\s,]+/', (string) config('abiplaner.proxys'), -1, PREG_SPLIT_NO_EMPTY) ?: [];

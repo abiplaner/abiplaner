@@ -207,6 +207,9 @@ fn einrichten(argumente: &[String]) -> Result<(), String> {
     anhalten()?;
     dienst::port_frei(eingaben.port)?;
     let mut werte = eingaben.werte(dienst::port_frei(80).is_ok());
+    if let Some(proxy) = einstellungen::lesen(&orte.daten).ok().and_then(|mut alt| alt.remove(einstellungen::INTERNET_PROXY)) {
+        werte.insert(einstellungen::INTERNET_PROXY.into(), proxy);
+    }
 
     schritt("Dienst wird eingetragen");
     dienst_eintragen(&orte)?;

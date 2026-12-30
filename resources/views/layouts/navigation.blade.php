@@ -91,10 +91,6 @@
                                     {{ __('Aufsichten') }}
                                 </x-nav-dropdown-link>
 
-                                <x-nav-dropdown-link :href="route('written-exams.materials.index')" :active="request()->routeIs('written-exams.materials.*')">
-                                    {{ __('Prüfungsmaterial') }}
-                                </x-nav-dropdown-link>
-
                                 <x-nav-dropdown-link :href="route('exam-board.index')" :active="request()->routeIs('exam-board.*')">
                                     {{ __('Prüfungsausschuss') }}
                                 </x-nav-dropdown-link>
@@ -126,6 +122,12 @@
                                 <x-nav-dropdown-link :href="route('planning.time-slots.index')" :active="request()->routeIs('planning.time-slots.*')">
                                     {{ __('Zeitslots') }}
                                 </x-nav-dropdown-link>
+
+                                @if($activeExamPeriod)
+                                <x-nav-dropdown-link :href="route('planning.niederschrift-auswahl', $activeExamPeriod)" :active="request()->routeIs('planning.niederschrift-auswahl')">
+                                    {{ __('Niederschriften') }}
+                                </x-nav-dropdown-link>
+                                @endif
 
                                 <x-nav-dropdown-link :href="route('kolloquium.forms.index')" :active="request()->routeIs('kolloquium.forms.*')">
                                     {{ __('Formulare') }}
@@ -245,6 +247,11 @@
                                 <x-nav-dropdown-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
                                     {{ __('Sicherungen') }}
                                 </x-nav-dropdown-link>
+                                @if (app(\App\Services\VersionsHinweisService::class)->seiteSichtbar())
+                                    <x-nav-dropdown-link :href="route('admin.version.index')" :active="request()->routeIs('admin.version.*')">
+                                        {{ \App\Http\Middleware\DesktopZugang::aktiv() ? 'Nach Updates suchen' : 'Version' }}
+                                    </x-nav-dropdown-link>
+                                @endif
                             </x-slot>
                         </x-nav-dropdown>
                     @endif
@@ -366,10 +373,6 @@
                         {{ __('Aufsichten') }}
                     </x-responsive-nav-link>
 
-                    <x-responsive-nav-link :href="route('written-exams.materials.index')" :active="request()->routeIs('written-exams.materials.*')">
-                        {{ __('Prüfungsmaterial') }}
-                    </x-responsive-nav-link>
-
                     <x-responsive-nav-link :href="route('exam-board.index')" :active="request()->routeIs('exam-board.*')">
                         {{ __('Prüfungsausschuss') }}
                     </x-responsive-nav-link>
@@ -396,6 +399,12 @@
                     <x-responsive-nav-link :href="route('planning.time-slots.index')" :active="request()->routeIs('planning.time-slots.*')">
                         {{ __('Zeitslots') }}
                     </x-responsive-nav-link>
+
+                    @if($activeExamPeriod)
+                    <x-responsive-nav-link :href="route('planning.niederschrift-auswahl', $activeExamPeriod)" :active="request()->routeIs('planning.niederschrift-auswahl')">
+                        {{ __('Niederschriften') }}
+                    </x-responsive-nav-link>
+                    @endif
 
                     <x-responsive-nav-link :href="route('kolloquium.forms.index')" :active="request()->routeIs('kolloquium.forms.*')">
                         {{ __('Formulare') }}
@@ -494,6 +503,11 @@
                 <x-responsive-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')">
                     {{ __('Sicherungen') }}
                 </x-responsive-nav-link>
+                @if (app(\App\Services\VersionsHinweisService::class)->seiteSichtbar())
+                    <x-responsive-nav-link :href="route('admin.version.index')" :active="request()->routeIs('admin.version.*')">
+                        {{ \App\Http\Middleware\DesktopZugang::aktiv() ? 'Nach Updates suchen' : 'Version' }}
+                    </x-responsive-nav-link>
+                @endif
 
                 <x-responsive-nav-link :href="route('admin.subjects.index')" :active="request()->routeIs('admin.subjects.*')">
                     {{ __('Fächer') }}

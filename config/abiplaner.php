@@ -9,6 +9,15 @@ return [
     */
     'desktop_token' => env('ABIPLANER_DESKTOP_TOKEN', ''),
 
+    /* Bei einem Release mit desktop/src-tauri/tauri.conf.json anheben (release.yml prüft das). */
+    'version' => '1.0.4',
+
+    /* „docker“ setzt das Schulserver-Image; der Windows-Dienst hat windows_dienst. */
+    'installation' => env('ABIPLANER_INSTALLATION'),
+
+    /* Proxy der Schule für die Suche nach neuen Versionen, etwa http://proxy.schule.local:3128 */
+    'internet_proxy' => env('HTTPS_PROXY'),
+
     /* Setzt der Windows-Dienst (desktop/server). */
     'windows_dienst' => (bool) env('ABIPLANER_WINDOWS_DIENST', false),
 

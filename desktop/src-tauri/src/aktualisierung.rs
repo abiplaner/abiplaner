@@ -8,6 +8,8 @@
 //! `abiplaner:vorbereiten` sichert die Datenbank beim ersten Start der neuen
 //! Version, bevor es migriert.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Url};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -36,13 +38,27 @@ pub fn beim_start(app: &AppHandle) {
     });
 }
 
-/// Über das Menü: auch „keine neue Version“ und Fehler melden.
+/// Link auf der Seite „Verwaltung → Nach Updates suchen“ (routes/web.php).
+pub fn ist_suche(url: &Url) -> bool {
+    url.scheme() == "http"
+        && url.host_str() == Some("127.0.0.1")
+        && url.path().trim_end_matches('/') == "/admin/version/desktop-updates-suchen"
+}
+
+/// Eine Suche auf Wunsch zugleich: Ein Doppelklick soll nicht zwei Dialoge öffnen.
+static SUCHT: AtomicBool = AtomicBool::new(false);
+
+/// Über Menü oder Verwaltung: auch „keine neue Version“ und Fehler melden.
 pub fn auf_wunsch(app: &AppHandle) {
+    if SUCHT.swap(true, Ordering::SeqCst) {
+        return;
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if let Err(fehler) = pruefen(&app, true).await {
             meldung(&app, "Aktualisierung", &format!("Die Suche nach Aktualisierungen ist fehlgeschlagen:\n\n{fehler}"), true).await;
         }
+        SUCHT.store(false, Ordering::SeqCst);
     });
 }
 
@@ -163,4 +179,18 @@ fn fortschritt_seite_zeigen(app: &AppHandle) {
     }
     // Der Seite einen Moment geben, damit sie die ersten Ereignisse empfängt.
     std::thread::sleep(std::time::Duration::from_millis(400));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nur_der_eigene_link_startet_die_suche() {
+        let suche = |url: &str| ist_suche(&Url::parse(url).unwrap());
+        assert!(suche("http://127.0.0.1:8123/admin/version/desktop-updates-suchen"));
+        assert!(!suche("http://127.0.0.1:8123/admin/version"));
+        assert!(!suche("https://example.org/admin/version/desktop-updates-suchen"));
+        assert!(!suche("tauri://localhost/index.html"));
+    }
 }

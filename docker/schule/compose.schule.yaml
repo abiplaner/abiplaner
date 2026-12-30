@@ -10,6 +10,8 @@
 # Einstellungen kommen in eine Datei „.env“ im selben Ordner:
 #   ABIPLANER_PORT=8090            anderer Port als 8080
 #   ABIPLANER_VERSION=1.0.5        feste Version statt der neuesten
+#   HTTPS_PROXY=http://proxy:3128  Internet-Proxy der Schule, für den Hinweis auf
+#                                  neue Versionen
 #
 # HTTPS — eine der vier Möglichkeiten, jeweils in die .env:
 #
@@ -73,6 +75,7 @@ services:
       ABIPLANER_LAUSCHEN_HTTP: "8080"
       ABIPLANER_LAUSCHEN_HTTPS: "8443"
       ABIPLANER_HTTPS_PORT: ${ABIPLANER_HTTPS_PORT:-8443}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
       MAIL_MAILER: log
     volumes:
       - abiplaner-daten:/data
