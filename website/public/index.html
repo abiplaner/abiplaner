@@ -1288,9 +1288,8 @@
                     <span class="ml-3 text-[11px] text-slate-400">Schulserver</span>
                 </div>
                 <pre class="font-mono text-[13px] leading-[1.65] px-5 py-5 whitespace-pre overflow-x-auto"><span class="text-slate-500"># Schulserver für mehrere Benutzer (Docker)</span>
-<span class="text-emerald-400">$</span> git clone https://github.com/abiplaner/abiplaner.git
-<span class="text-emerald-400">$</span> cd abiplaner
-<span class="text-emerald-400">$</span> docker compose -f docker/schule/compose.yaml up -d --build
+<span class="text-emerald-400">$</span> curl -LO https://github.com/abiplaner/abiplaner/releases/latest/download/compose.yaml
+<span class="text-emerald-400">$</span> docker compose up -d
 <span class="text-slate-400">▸ Datenbank wird angelegt …</span>
 <span class="text-emerald-400">✓ AbiPlaner läuft auf </span><span class="text-blue-300">http://&lt;server&gt;:8080</span>
 
@@ -1353,7 +1352,7 @@
                         <span class="font-medium text-slate-900">Können mehrere Lehrkräfte gemeinsam planen?</span>
                         <span class="rotate-toggle text-slate-400 text-xl leading-none ml-4 shrink-0">+</span>
                     </summary>
-                    <p class="text-[14px] text-slate-600 mt-3 leading-relaxed">Ja, über den Schulserver: ein Docker-Container im Schulnetz, mit dem sich die Desktop-App oder ein Browser verbindet. Für eine einzelne Person reicht die Desktop-App allein.</p>
+                    <p class="text-[14px] text-slate-600 mt-3 leading-relaxed">Ja, über den Schulserver: ein Docker-Container im Schulnetz, auf dem alle im Browser arbeiten. Für eine einzelne Person reicht die Desktop-App allein.</p>
                 </details>
                                 <details class="group p-5" >
                     <summary class="flex items-center justify-between cursor-pointer list-none">

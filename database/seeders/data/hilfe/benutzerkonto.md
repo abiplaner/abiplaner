@@ -6,6 +6,11 @@ routen: profile, two-factor
 stichworte: profil, passwort, zwei-faktor, 2fa, konto, anmeldung, gerät
 ---
 
+> **Abiplaner auf einem einzelnen Rechner:** Dort gibt es keine Anmeldung, die App
+> öffnet sich direkt. Geschützt sind die Daten durch Ihr Benutzerkonto am Rechner —
+> sperren Sie ihn, wenn Sie weggehen. Alles Folgende zu Passwort, Zwei-Faktor und
+> Konto löschen betrifft nur den Schulserver.
+
 Unter *Profil* liegen vier Blöcke: Profilinformationen, Passwort ändern,
 Zwei-Faktor-Authentifizierung und Konto löschen.
 
@@ -28,18 +33,15 @@ werden gezählt. **„Alle Geräte abmelden"** erzwingt beim nächsten Anmelden
 
 > **Es gibt keine Wiederherstellungscodes.** Verlieren Sie den Zugang zu Ihrer
 > Authenticator-App, setzt ein Schuladmin die Zwei-Faktor-Anmeldung zurück, und
-> Sie richten sie neu ein. In der Desktop-App geht das auch über „Passwort
-> vergessen?“ auf der Anmeldeseite.
+> Sie richten sie neu ein.
 
 ## Passwort vergessen
 
-- **Desktop-App:** Auf der Anmeldeseite „Passwort vergessen?“ wählen, das Konto
-  aussuchen und ein neues Passwort vergeben. Das geht nur in der App auf dem
-  Rechner, auf dem die Daten liegen.
-- **Schulserver:** „Passwort vergessen?“ schickt einen Link an Ihre
-  E-Mail-Adresse, sofern der Server E-Mails verschicken kann. Sonst setzt ein
-  Schuladmin das Passwort unter *Verwaltung → Benutzer* neu. Wer den Server
-  betreut, kann außerdem `php artisan abiplaner:passwort <E-Mail>` ausführen.
+„Passwort vergessen?“ schickt einen Link an Ihre
+E-Mail-Adresse, sofern der Server E-Mails verschicken kann. Sonst setzt ein
+Schuladmin das Passwort unter *Verwaltung → Benutzer* neu. Wer den Server
+betreut, kann außerdem ein Passwort direkt dort neu setzen (siehe Kapitel
+„Schulserver betreiben“).
 
 ## Konto löschen
 

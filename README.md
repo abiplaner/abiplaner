@@ -19,30 +19,38 @@ Die Desktop-App gibt es für **Windows**, **macOS** (Apple Silicon) und **Linux*
 | macOS | `Abiplaner_<version>_aarch64.dmg` – signiert und von Apple notarisiert |
 | Linux | `Abiplaner_<version>_amd64.AppImage` |
 
-Die App braucht keinen Browser und keine Internetverbindung. Beim ersten Start wählt man:
-
-- **Auf diesem Rechner** – alle Daten in einer SQLite-Datei im Benutzerprofil
-  (macOS `~/Library/Application Support/Abiplaner-Daten`, Windows `%LOCALAPPDATA%\Abiplaner-Daten`,
-  Linux `~/.local/share/abiplaner-daten`). Ein Assistent legt die Schule an; das erste Konto wird Super-Admin.
-- **Mit dem Schulserver verbinden** – mehrere Lehrkräfte arbeiten gemeinsam (siehe unten).
+Die App ist für eine Person und braucht keinen Browser und keine Internetverbindung. Alle Daten liegen
+in einer SQLite-Datei im Benutzerprofil (macOS `~/Library/Application Support/Abiplaner-Daten`, Windows `%LOCALAPPDATA%\Abiplaner-Daten`,
+Linux `~/.local/share/abiplaner-daten`). Ein Assistent legt die Schule an; das erste Konto wird Super-Admin.
+Arbeiten mehrere Lehrkräfte gemeinsam, brauchen sie die App nicht, sondern den Schulserver und einen Browser.
 
 Neue Versionen bietet die App beim Start an; installiert wird nur auf Klick, und vor dem ersten Start
 der neuen Version sichert sie die Datenbank.
 
 ## Schulserver (mehrere Benutzer)
 
-Ein einzelner Docker-Container mit FrankenPHP und SQLite, Daten im Volume `abiplaner-daten`:
+**Windows (auch Windows Server), ohne Docker:** `Abiplaner-Server-Setup.exe` als Administrator ausführen. Es
+richtet den Abiplaner als Windows-Dienst ein (Quelltext: `desktop/server/`), Daten in `%ProgramData%\Abiplaner-Server`.
+
+**Linux:** ein einzelner Docker-Container mit FrankenPHP und SQLite, Daten im Volume `abiplaner-daten`:
 
 ```bash
-git clone https://github.com/abiplaner/abiplaner.git && cd abiplaner
-docker compose -f docker/schule/compose.yaml up -d --build
+mkdir abiplaner && cd abiplaner
+curl -LO https://github.com/abiplaner/abiplaner/releases/latest/download/compose.yaml
+docker compose up -d
 # Update
-git pull && docker compose -f docker/schule/compose.yaml up -d --build
+docker compose pull && docker compose up -d
 ```
 
-Erreichbar unter `http://<server>:8080`. Der Container sichert die Datenbank jede Nacht und vor
-jeder Migration (`/data/sicherungen`). Außerhalb eines geschützten Schulnetzes gehört ein
-HTTPS-Proxy davor; für Traefik gibt es [`docker/schule/compose.traefik.yaml`](docker/schule/compose.traefik.yaml).
+Port, Adresse und Version stehen als Beispiele im Kopf der Datei
+([`docker/schule/compose.schule.yaml`](docker/schule/compose.schule.yaml)). Das Image gibt es für amd64 und
+arm64. Selbst bauen: `docker compose -f docker/schule/compose.yaml up -d --build`; diese Fassung hat ein eigenes
+Volume, der Umstieg steht ebenfalls im Dateikopf.
+
+Alle arbeiten im Browser. Die Ersteinrichtung verlangt einen Einmalcode; der Installer zeigt ihn an, bei Docker
+steht er im Protokoll (`docker compose logs abiplaner`). HTTPS geht mit eigenem Zertifikat, selbst erzeugtem
+Stammzertifikat, Let’s Encrypt oder einem Proxy davor. Der Server sichert die Datenbank jede Nacht und vor jeder
+Migration. Ausführlich: <https://abiplaner-bayern.de/schulserver>. Für Traefik gibt es [`docker/schule/compose.traefik.yaml`](docker/schule/compose.traefik.yaml).
 
 ## Aufbau des Repositorys
 
@@ -50,6 +58,7 @@ HTTPS-Proxy davor; für Traefik gibt es [`docker/schule/compose.traefik.yaml`](d
 |---|---|
 | `app/`, `resources/`, `routes/`, `database/` | Laravel-Anwendung (eine Schule, SQLite) |
 | `desktop/` | Desktop-App: Tauri-Hülle, Bauskripte `bauen.sh` (macOS/Linux) und `bauen.ps1` (Windows) |
+| `desktop/server/` | Abiplaner-Server: Windows-Dienst und Installer für die Schule |
 | `docker/schule/` | Schulserver-Image und Compose-Dateien |
 | `website/` | Homepage abiplaner-bayern.de (statisches HTML + nginx) |
 | `deploy.sh` | Ausrollen auf dem Server von abiplaner-bayern.de (Homepage + Schulserver hinter Traefik) |

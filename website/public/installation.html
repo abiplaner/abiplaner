@@ -55,6 +55,17 @@
         .c-de { background: #3b82f6 } .c-ma { background: #f59e0b } .c-en { background: #10b981 }
         .c-ph { background: #8b5cf6 } .c-ch { background: #ef4444 } .c-ge { background: #0ea5e9 }
         .c-sp { background: #ec4899 } .c-bi { background: #14b8a6 }
+        /* Fließtext der Anleitungen: Das gebaute CSS enthält kein Typografie-Plugin. */
+        .prose p, .prose ul, .prose ol { margin: .75rem 0; line-height: 1.65; }
+        .prose ul, .prose ol { padding-left: 1.4rem; }
+        .prose ul { list-style: disc; }
+        .prose ol { list-style: decimal; }
+        .prose li { margin: .35rem 0; padding-left: .2rem; }
+        .prose h3 { margin: 0 0 .75rem; }
+        .prose h4 { margin: 1.6rem 0 .4rem; font-weight: 700; color: var(--ink); }
+        .prose p a, .prose li a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+        .prose p code, .prose li code { font-size: .875em; background: var(--line-2); border-radius: .25rem; padding: .1rem .3rem; overflow-wrap: anywhere; }
+        .prose [id] { scroll-margin-top: 5rem; }
         footer a:hover { color: #fff; }
         details summary::-webkit-details-marker { display: none; }
         details[open] summary .rotate-toggle { transform: rotate(45deg); }
@@ -114,7 +125,7 @@
                     AbiPlaner gibt es als Desktop-App für Windows, macOS und Linux. Sie braucht keinen Browser,
                     keine Adminrechte und keine Internetverbindung; die Daten liegen in einer Datei im eigenen
                     Benutzerprofil. Für die gemeinsame Arbeit mehrerer Lehrkräfte gibt es zusätzlich einen
-                    Schulserver.
+                    <a href="#schulserver">Schulserver</a>; dort arbeiten alle im Browser.
                 </p>
 
                 <!-- Empfehlung für das erkannte Betriebssystem (Skript unten) -->
@@ -185,9 +196,8 @@
                         <li><strong>macOS:</strong> DMG öffnen und Abiplaner in den Ordner „Programme“ ziehen.</li>
                         <li><strong>Linux:</strong> AppImage ausführbar machen (<code>chmod +x</code>) und starten.</li>
                     </ul>
-                    <p>Beim ersten Start fragt Abiplaner, ob es <em>auf diesem Rechner</em> arbeiten oder sich mit einem
-                       <em>Schulserver</em> verbinden soll. Auf diesem Rechner führt ein kurzer Assistent durch die Einrichtung
-                       der Schule; das erste Konto wird Schuladmin.</p>
+                    <p>Beim ersten Start führt ein kurzer Assistent durch die Einrichtung der Schule. Die App ist für eine
+                       Person an einem Rechner gedacht.</p>
                 </div>
 
                 <div class="my-10">
@@ -199,25 +209,22 @@
                        Klick; vor dem ersten Start der neuen Version wird die Datenbank automatisch gesichert.</p>
                 </div>
 
-                <div class="my-10">
+                <div id="schulserver" class="my-10">
                     <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">
                         <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">3</span>
                         Schulserver (optional)
                     </h3>
                     <p>Sollen mehrere Kolleginnen und Kollegen gemeinsam planen, stellt die Systembetreuung einen Schulserver
-                       bereit — einen Docker-Container im Schulnetz. Die Desktop-Apps verbinden sich im Modus „Schulserver“
-                       damit, alternativ geht es auch im Browser.</p>
-
-                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
-                        <code class="text-blue-400 font-mono text-sm block mb-2"># Einrichten (Linux-Server mit Docker und Git)</code>
-                        <code class="text-slate-100 font-mono text-sm block mb-1">git clone https://github.com/abiplaner/abiplaner.git &amp;&amp; cd abiplaner</code>
-                        <code class="text-slate-100 font-mono text-sm block mb-4">docker compose -f docker/schule/compose.yaml up -d --build</code>
-                        <code class="text-blue-400 font-mono text-sm block mb-2"># Update</code>
-                        <code class="text-slate-100 font-mono text-sm block">git pull &amp;&amp; docker compose -f docker/schule/compose.yaml up -d --build</code>
-                    </div>
-                    <p class="mt-4">Der Server ist danach unter <code>http://&lt;servername&gt;:8080</code> erreichbar. Alle Daten
-                       liegen im Docker-Volume <code>abiplaner-daten</code>; jede Nacht und vor jedem Update entsteht dort eine
-                       Sicherung. Für den Betrieb außerhalb eines geschützten Schulnetzes gehört ein HTTPS-Proxy davor.</p>
+                       bereit. Alle arbeiten dann im Browser; auf ihren Rechnern muss nichts installiert werden.</p>
+                    <ul class="marker:text-blue-500">
+                        <li><strong>Windows (auch Windows Server):</strong> <a href="/downloads/windows-server">Abiplaner-Server-Setup.exe</a>
+                            als Administrator ausführen. Der Abiplaner läuft dann als Windows-Dienst.</li>
+                        <li><strong>Linux:</strong> ein Docker-Container,
+                            <a href="https://github.com/abiplaner/abiplaner/releases/latest/download/compose.yaml" rel="noopener">compose.yaml</a>
+                            laden und <code>docker compose up -d</code> ausführen.</li>
+                    </ul>
+                    <p>Schritt für Schritt, mit Verschlüsselung, Sicherung und den Angaben für die IT:
+                       <a href="/schulserver"><strong>Schulserver einrichten</strong></a>.</p>
                 </div>
 
                 <div id="beispieldaten" class="my-10">
@@ -230,7 +237,8 @@
                        (<code>ANLEITUNG.txt</code>):</p>
                     <ul class="marker:text-blue-500">
                         <li><code>1-lehrkraefte.csv</code>: Lehrkräfte aus ASV</li>
-                        <li><code>2-schueler-q13.csv</code> und <code>3-schueler-q12.csv</code>: Schüler und Kurse</li>
+                        <li><code>2-schueler-q13.csv</code> und <code>3-schueler-q12.csv</code>: Schüler und Kurse, zusammen
+                            auswählen</li>
                         <li><code>4-stundenplan.txt</code>: Stundenplan aus Untis</li>
                         <li><code>5-schueler-mit-fehlern.csv</code>: absichtlich fehlerhaft, zum Üben der Korrektur</li>
                         <li><code>6-lehrkraefte-geaendert.csv</code>: für das Feld „Lehrkräfte gleichzeitig aktualisieren“ beim

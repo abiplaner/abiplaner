@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Schulserver einrichten – Abiplaner</title>
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+
+    <!-- Fonts: selbstgehostet via @fontsource/figtree in resources/css/app.css -->
+
+    <link rel="preload" as="style" href="/build/assets/app-BwFVw84C.css" /><link rel="modulepreload" as="script" href="/build/assets/app-Bwh7SvQ8.js" /><link rel="stylesheet" href="/build/assets/app-BwFVw84C.css" /><script type="module" src="/build/assets/app-Bwh7SvQ8.js"></script>
+    <style>
+        :root {
+            --accent: #2563eb;
+            --accent-700: #1d4ed8;
+            --accent-50: #eff6ff;
+            --ink: #0f172a;
+            --ink-2: #334155;
+            --muted: #64748b;
+            --line: #e2e8f0;
+            --line-2: #f1f5f9;
+            --bg: #f8fafc;
+        }
+        html, body { font-family: 'Figtree', ui-sans-serif, system-ui, sans-serif; color: var(--ink); }
+        body { background: #ffffff; }
+        .font-display { font-weight: 700; letter-spacing: -0.02em; }
+        .btn-primary { background: var(--accent); color: #fff; transition: background .15s; }
+        .btn-primary:hover { background: var(--accent-700); }
+        .chip { display: inline-flex; align-items: center; gap: .4rem; padding: .18rem .5rem; border-radius: .375rem; font-size: .72rem; font-weight: 500; }
+        .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem; padding: .08rem .35rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: .28rem; color: var(--ink-2); background: #fff; }
+        .grid-lines { background-image: linear-gradient(to right, rgba(15,23,42,.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,.04) 1px, transparent 1px); background-size: 56px 56px; }
+        .app-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+        .nav-link { color: #334155; font-size: .875rem; font-weight: 500; }
+        .nav-link:hover { color: var(--accent); }
+        .row-hover:hover { background: #f8fafc; }
+        .dot { width: .5rem; height: .5rem; border-radius: 999px; display: inline-block; }
+        .tab { padding: .45rem .8rem; font-size: .82rem; color: #475569; border-bottom: 2px solid transparent; }
+        .tab.active { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+        .lift { box-shadow: 0 1px 0 rgba(15,23,42,.04), 0 1px 2px rgba(15,23,42,.04), 0 20px 40px -20px rgba(15,23,42,.18), 0 30px 60px -30px rgba(15,23,42,.12); }
+        .lift-sm { box-shadow: 0 8px 24px -12px rgba(15,23,42,.18), 0 1px 2px rgba(15,23,42,.05); }
+        .sticky-nav { position: sticky; top: 0; z-index: 50; backdrop-filter: saturate(180%) blur(10px); background: rgba(255,255,255,.85); border-bottom: 1px solid var(--line); }
+        .eyebrow { display: inline-flex; align-items: center; gap: .5rem; padding: .25rem .6rem; font-size: .72rem; font-weight: 600; color: var(--accent); background: var(--accent-50); border-radius: 999px; letter-spacing: .02em; }
+        .kicker { font-size: .72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+        .step-num { width: 26px; height: 26px; border-radius: 999px; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: .78rem; flex-shrink: 0; }
+        .bar { background: var(--accent); border-radius: 2px; }
+        .bar-bg { background: #e2e8f0; border-radius: 2px; }
+        .av { width: 22px; height: 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: .66rem; font-weight: 600; color: #fff; flex-shrink: 0; }
+        .feature:hover .lift-target { transform: translateY(-2px); }
+        .lift-target { transition: transform .2s ease; }
+        .c-de { background: #3b82f6 } .c-ma { background: #f59e0b } .c-en { background: #10b981 }
+        .c-ph { background: #8b5cf6 } .c-ch { background: #ef4444 } .c-ge { background: #0ea5e9 }
+        .c-sp { background: #ec4899 } .c-bi { background: #14b8a6 }
+        /* Fließtext der Anleitungen: Das gebaute CSS enthält kein Typografie-Plugin. */
+        .prose p, .prose ul, .prose ol { margin: .75rem 0; line-height: 1.65; }
+        .prose ul, .prose ol { padding-left: 1.4rem; }
+        .prose ul { list-style: disc; }
+        .prose ol { list-style: decimal; }
+        .prose li { margin: .35rem 0; padding-left: .2rem; }
+        .prose h3 { margin: 0 0 .75rem; }
+        .prose h4 { margin: 1.6rem 0 .4rem; font-weight: 700; color: var(--ink); }
+        .prose p a, .prose li a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+        .prose p code, .prose li code { font-size: .875em; background: var(--line-2); border-radius: .25rem; padding: .1rem .3rem; overflow-wrap: anywhere; }
+        .prose [id] { scroll-margin-top: 5rem; }
+        footer a:hover { color: #fff; }
+        details summary::-webkit-details-marker { display: none; }
+        details[open] summary .rotate-toggle { transform: rotate(45deg); }
+        .rotate-toggle { transition: transform .15s; }
+    </style>
+</head>
+<body class="antialiased text-slate-700">
+
+<!-- ====== NAV ====== -->
+<nav x-data="{ open: false }" class="sticky-nav">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16 items-center">
+            <!-- Logo -->
+            <div class="flex items-center gap-8">
+                <a href="/" class="flex items-center gap-2.5">
+                    <img src="/assets/landing/logo.png" alt="AbiPlaner Logo" class="h-9 w-9 object-contain">
+                    <span class="font-display text-lg" style="color:var(--ink)">AbiPlaner</span>
+                </a>
+                <!-- Desktop links -->
+                <div class="hidden md:flex items-center gap-1">
+                    <a href="/#features" class="nav-link px-3 py-2 rounded-md hover:bg-slate-50">Funktionen</a>
+                    <a href="/#modules"   class="nav-link px-3 py-2 rounded-md hover:bg-slate-50">Module</a>
+                    <a href="/installation" class="nav-link px-3 py-2 rounded-md hover:bg-slate-50">Download</a>
+                    <a href="/#faq"       class="nav-link px-3 py-2 rounded-md hover:bg-slate-50">FAQ</a>
+                </div>
+            </div>
+            <!-- Desktop CTA -->
+            <div class="hidden md:flex items-center gap-2">
+            </div>
+            <!-- Mobile button -->
+            <button @click="open = !open" type="button" class="md:hidden inline-flex items-center justify-center p-2 rounded-md text-slate-500 hover:bg-slate-100">
+                <svg x-show="!open" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                <svg x-show="open" style="display:none" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+    </div>
+    <!-- Mobile menu -->
+    <div x-show="open" style="display:none" class="md:hidden bg-white border-b border-slate-200">
+        <div class="px-4 pt-2 pb-4 space-y-1">
+            <a href="/#features"     class="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:bg-slate-50">Funktionen</a>
+            <a href="/#modules"      class="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:bg-slate-50">Module</a>
+            <a href="/installation" class="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:bg-slate-50">Download</a>
+            <a href="/#faq"          class="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:bg-slate-50">FAQ</a>
+        </div>
+    </div>
+</nav>
+
+<!-- ====== CONTENT ====== -->
+<main>
+    <div class="bg-white py-24 sm:py-32">
+    <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+        <div class="max-w-2xl mx-auto">
+            <h1 class="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl mb-8">Schulserver einrichten</h1>
+
+            <div class="prose prose-slate prose-lg">
+                <p class="lead">
+                    Auf dem Schulserver planen mehrere Lehrkräfte gemeinsam. Installiert wird nur auf einem Rechner; alle
+                    anderen arbeiten im Browser. Diese Anleitung richtet sich an die Systembetreuung.
+                </p>
+                <div id="vorher" class="my-10">
+                    <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">
+                        <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">1</span>
+                        Vorher klären
+                    </h3>
+                    <ul class="marker:text-blue-500">
+                        <li><strong>Welcher Rechner?</strong> Ein Windows- oder Linux-Rechner im Schulnetz, der immer läuft. Er braucht 64 Bit, 4 GB Arbeitsspeicher und 5 GB freien Platz.</li>
+                        <li><strong>Welcher Name?</strong> Unter diesem Namen, zum Beispiel <code>server01</code>, müssen die anderen Rechner ihn finden. Test: <code>ping server01</code> an einem Lehrerrechner.</li>
+                        <li><strong>Wer muss zustimmen?</strong> Der Server speichert Schülerdaten und Noten. Sprechen Sie mit der Schulleitung und der oder dem Datenschutzbeauftragten.</li>
+                    </ul>
+                    <p>Betreut die IT des Sachaufwandsträgers die Rechner, braucht sie diese Angaben:</p>
+                    <ul class="marker:text-blue-500">
+                        <li>eingehend TCP-Port 443 (und 80 für die Weiterleitung) vom Lehrernetz zum Server</li>
+                        <li>ein DNS-Eintrag für den Namen des Servers</li>
+                        <li>eine Ausnahme im Internet-Proxy der Browser, damit die Adresse direkt aufgerufen wird. Fehlt sie, erscheint oft nur die Startseite des Schulnetzes.</li>
+                        <li>das Stammzertifikat des Servers auf allen Rechnern (Abschnitt 4), wenn kein anderes Zertifikat vorhanden ist</li>
+                        <li>Der Server selbst braucht im Betrieb keinen Internetzugang (Ausnahme: Let’s Encrypt).</li>
+                    </ul>
+                </div>
+                <div id="windows" class="my-10">
+                    <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">
+                        <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">2</span>
+                        Windows: Abiplaner-Server installieren
+                    </h3>
+                    <p>Für Windows 10, 11 und Windows Server ab 2016. Docker ist nicht nötig. Der Abiplaner läuft als Windows-Dienst: Er startet mit dem Rechner, auch wenn sich niemand anmeldet.</p>
+                    <ol class="marker:text-blue-500">
+                        <li><a href="/downloads/windows-server">Abiplaner-Server-Setup.exe</a> laden und als Administrator starten. Warnt Windows („Der Computer wurde durch Windows geschützt“), auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.</li>
+                        <li><strong>Rechnernamen</strong> prüfen. Der vorgeschlagene Name ist der dieses Rechners. Der erste Name ist die Adresse, mit der alle arbeiten.</li>
+                        <li><strong>Verschlüsselung</strong> wählen. Im Schulnetz passt „Selbst erzeugtes Zertifikat“; die anderen Arten beschreibt Abschnitt 4.</li>
+                        <li>Installieren. Das Programm richtet Dienst, Firewall-Regel und einen geschützten Datenordner ein.</li>
+                        <li>Zum Schluss stehen <strong>Adresse</strong> und <strong>Einrichtungscode</strong> da. Bitte beide notieren.</li>
+                        <li>Die Adresse im Browser öffnen, den Code eingeben und die Schule anlegen.</li>
+                    </ol>
+                    <p>Den Code brauchen Sie nur einmal. Er verhindert, dass jemand anderes im Netz schneller ist als Sie. Sie finden ihn auch im Startmenü unter <em>Abiplaner-Server → Status und Einrichtungscode</em>.</p>
+                    <p><strong>Damit der Rechner nicht einschläft</strong> (Eingabeaufforderung als Administrator):</p>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">powercfg /change standby-timeout-ac 0</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">powercfg /change hibernate-timeout-ac 0</code>
+                    </div>
+                    <p class="mt-4"><strong>Dienst bedienen:</strong> in der Windows-Diensteverwaltung (<code>services.msc</code>) unter „Abiplaner-Server“ oder in der PowerShell als Administrator:</p>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-blue-400 font-mono text-sm block mb-1 break-words"># Läuft er?</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">Get-Service AbiplanerServer</code>
+                        <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># Neu starten, anhalten, starten</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">Restart-Service AbiplanerServer</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">Stop-Service AbiplanerServer</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">Start-Service AbiplanerServer</code>
+                        <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># Protokoll ansehen</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">Get-Content C:\ProgramData\Abiplaner-Server\protokolle\dienst.txt -Tail 20</code>
+                    </div>
+                    <p class="mt-4"><strong>Etwas ändern</strong> (Name, Port, Verschlüsselung): das Installationsprogramm noch einmal ausführen. Die bisherigen Angaben sind eingetragen, die Daten bleiben.</p>
+                </div>
+                <div id="docker" class="my-10">
+                    <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">
+                        <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">3</span>
+                        Linux: mit Docker
+                    </h3>
+                    <p>Für Linux-Server mit <a href="https://docs.docker.com/engine/install/" rel="noopener">Docker Engine</a>. Auf Windows-Rechnern nehmen Sie besser den Abiplaner-Server aus Abschnitt 2: Docker Desktop startet erst, wenn sich jemand anmeldet, und läuft nicht auf Windows Server.</p>
+                    <ol class="marker:text-blue-500">
+                        <li>Einen Ordner anlegen, zum Beispiel <code>abiplaner</code>, und die Datei <a href="https://github.com/abiplaner/abiplaner/releases/latest/download/compose.yaml" rel="noopener">compose.yaml</a> hineinlegen.</li>
+                        <li>Daneben eine Datei <code>.env</code> mit den Angaben zur Verschlüsselung anlegen (Abschnitt 4).</li>
+                        <li>Im Ordner die Befehle ausführen. Das Protokoll zeigt den Einrichtungscode.</li>
+                    </ol>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-blue-400 font-mono text-sm block mb-1 break-words"># Docker startet mit dem Rechner</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">sudo systemctl enable --now docker</code>
+                        <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># Abiplaner starten</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose up -d</code>
+                        <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># Einrichtungscode und Protokoll</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose logs abiplaner</code>
+                        <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># Läuft er? Anhalten, starten</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose ps</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose stop</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose up -d</code>
+                    </div>
+                    <p class="mt-4">Nach einem Neustart des Rechners startet der Abiplaner von selbst. Ausnahme: Sie haben ihn vorher mit <code>stop</code> angehalten.</p>
+                </div>
+                <div id="https" class="my-10">
+                    <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">
+                        <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">4</span>
+                        Verschlüsselung (HTTPS)
+                    </h3>
+                    <p>Ohne HTTPS gehen Passwörter und Schülerdaten lesbar durchs Netz. Es gibt drei gute Wege:</p>
+                    <h4>a) Zertifikat oder HTTPS-Proxy der Schule</h4>
+                    <p>Der einfachste Weg, wenn es beides schon gibt: Die Browser kennen das Zertifikat, auf den Rechnern ist nichts zu tun.</p>
+                    <ul class="marker:text-blue-500">
+                        <li><strong>Windows, Zertifikat:</strong> „Eigenes Zertifikat der Schule“ wählen und die beiden PEM-Dateien angeben. Vor dem Ablauf das Installationsprogramm mit den neuen Dateien noch einmal ausführen.</li>
+                        <li><strong>Windows, Proxy:</strong> „Ein HTTPS-Proxy der Schule steht davor“ wählen und die IP-Adresse des Proxys angeben. Er leitet an Port 8080 weiter.</li>
+                    </ul>
+                    <p><strong>Docker:</strong> eine der beiden Möglichkeiten in die <code>.env</code>. Das Zertifikat liegt im Ordner <code>zertifikat</code> neben der <code>compose.yaml</code> und muss für die Benutzernummer 1000 lesbar sein.</p>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-blue-400 font-mono text-sm block mb-1 break-words"># Zertifikat</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_HTTPS=eigen</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_NAMEN=abiplaner.meine-schule.de</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_ZERTIFIKAT=/zertifikat/server.crt</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_SCHLUESSEL=/zertifikat/server.key</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_HTTPS_PORT=443</code>
+                        <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># oder Proxy</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_URL=https://abiplaner.meine-schule.de</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_PROXYS=192.168.1.10</code>
+                    </div>
+                    <h4>b) Selbst erzeugtes Zertifikat</h4>
+                    <p>Der Server ist seine eigene Zertifizierungsstelle. Damit die Browser ihm glauben, kommt sein Stammzertifikat <code>abiplaner-ca.crt</code> einmal auf jeden Rechner. Es gilt zehn Jahre und nur für die Namen Ihres Servers.</p>
+                    <p><strong>Windows:</strong> „Selbst erzeugtes Zertifikat“ wählen. Die Datei liegt danach in <code>C:\Program Files\Abiplaner-Server</code>. <strong>Docker:</strong> diese Zeilen in die <code>.env</code>, starten und die Datei herausholen:</p>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-blue-400 font-mono text-sm block mb-1 break-words"># .env</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_HTTPS=intern</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_NAMEN=server01 server01.schule.local</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_HTTPS_PORT=443</code>
+                        <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># Stammzertifikat holen</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose cp abiplaner:/data/https/abiplaner-ca.crt .</code>
+                    </div>
+                    <p class="mt-4"><strong>An alle Rechner verteilen</strong> (Windows-Domäne): eine Gruppenrichtlinie anlegen und die Datei importieren unter <em>Computerkonfiguration → Richtlinien → Windows-Einstellungen → Sicherheitseinstellungen → Richtlinien für öffentliche Schlüssel → Vertrauenswürdige Stammzertifizierungsstellen</em>. Auf den Rechnern wirkt sie nach dem nächsten Neustart oder nach <code>gpupdate /force</code>.</p>
+                    <p><strong>Einzelner Rechner:</strong> Datei doppelklicken, „Zertifikat installieren“, „Lokaler Computer“, „Alle Zertifikate in folgendem Speicher speichern“ und dort „Vertrauenswürdige Stammzertifizierungsstellen“ wählen.</p>
+                    <p><strong>Firefox:</strong> Aktuelle Versionen übernehmen die Zertifikate von Windows. Warnt Firefox trotzdem, setzen Sie in den Firefox-Richtlinien <code>Certificates → ImportEnterpriseRoots</code> auf <code>true</code>.</p>
+                    <p>Kommt später ein weiterer Servername dazu, entsteht ein neues Stammzertifikat, und Sie müssen es erneut verteilen. Tragen Sie deshalb gleich alle Namen ein.</p>
+                    <h4>c) Let’s Encrypt</h4>
+                    <p>Nur möglich, wenn der Name öffentlich ist und aus dem Internet auf diesen Server zeigt; die Ports 80 und 443 müssen von außen offen sein. In einem reinen Schulnetz geht das nicht. Das Zertifikat erneuert sich dann selbst.</p>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-blue-400 font-mono text-sm block mb-1 break-words"># .env für Docker</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_HTTPS=letsencrypt</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_NAMEN=abiplaner.meine-schule.de</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_EMAIL=systembetreuung@meine-schule.de</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_PORT=80</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">ABIPLANER_HTTPS_PORT=443</code>
+                    </div>
+                </div>
+                <div id="update" class="my-10">
+                    <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">
+                        <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">5</span>
+                        Aktualisieren
+                    </h3>
+                    <p>Der Schulserver aktualisiert sich nicht selbst. Neue Versionen stehen auf <a href="https://github.com/abiplaner/abiplaner/releases/latest" rel="noopener">GitHub</a>. Vor jeder Änderung an der Datenbank legt er eine Sicherung an.</p>
+                    <ul class="marker:text-blue-500">
+                        <li><strong>Windows:</strong> das neue Installationsprogramm laden und ausführen. Einstellungen und Daten bleiben; der Server ist kurz nicht erreichbar.</li>
+                        <li><strong>Docker:</strong> im Ordner mit der <code>compose.yaml</code>:</li>
+                    </ul>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose pull</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose up -d</code>
+                    </div>
+                </div>
+                <div id="sicherung" class="my-10">
+                    <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">
+                        <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">6</span>
+                        Sicherung auf ein anderes Laufwerk
+                    </h3>
+                    <p>Der Server sichert jede Nacht um 2 Uhr, aber auf dieselbe Festplatte. Kopieren Sie die Sicherungen täglich woandershin. Der Zielordner enthält Schülerdaten und Schlüssel: Nur Administratoren dürfen ihn lesen.</p>
+                    <p><strong>Windows:</strong> Dieser Befehl legt eine tägliche Aufgabe um 3 Uhr an. Bitte <code>E:\Abiplaner-Sicherung</code> anpassen und den Befehl als eine Zeile in die Eingabeaufforderung (nicht PowerShell) als Administrator eingeben:</p>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">schtasks /Create /TN "Abiplaner-Sicherung" /SC DAILY /ST 03:00 /RU SYSTEM /TR "robocopy C:\ProgramData\Abiplaner-Server E:\Abiplaner-Sicherung /E /XF abiplaner.sqlite* /XD opcache temp caddy protokolle"</code>
+                    </div>
+                    <p class="mt-4"><strong>Docker:</strong> als täglichen Cronjob im Ordner mit der <code>compose.yaml</code>:</p>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose cp abiplaner:/data/sicherungen /mnt/sicherung/</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose cp abiplaner:/data/app-key /mnt/sicherung/</code>
+                    </div>
+                </div>
+                <div id="umzug" class="my-10">
+                    <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">
+                        <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">7</span>
+                        Umziehen und wiederherstellen
+                    </h3>
+                    <p><strong>Umzug auf einen neuen Windows-Rechner</strong> (Eingabeaufforderung als Administrator, <code>E:</code> ist zum Beispiel ein USB-Laufwerk):</p>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-blue-400 font-mono text-sm block mb-1 break-words"># Alter Rechner</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">net stop AbiplanerServer</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">robocopy C:\ProgramData\Abiplaner-Server E:\Umzug /E</code>
+                        <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># Neuer Rechner, vor der Installation</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">robocopy E:\Umzug C:\ProgramData\Abiplaner-Server /E</code>
+                    </div>
+                    <p class="mt-4">Dann den Abiplaner-Server auf dem neuen Rechner installieren und den neuen Rechnernamen eintragen. Alles ist wieder da, auch die Benutzerkonten. Löschen Sie danach die Daten auf dem USB-Laufwerk und deinstallieren Sie den alten Server.</p>
+                    <p><strong>Umzug mit Docker:</strong> auf dem alten Rechner einpacken, Archiv und <code>compose.yaml</code> samt <code>.env</code> kopieren, auf dem neuen auspacken:</p>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-blue-400 font-mono text-sm block mb-1 break-words"># Alter Rechner</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose stop</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose run --rm --no-deps -T --entrypoint tar abiplaner -C /data -czf - . &gt; umzug.tgz</code>
+                        <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># Neuer Rechner</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose run --rm --no-deps -T --entrypoint tar abiplaner -C /data -xzf - &lt; umzug.tgz</code>
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose up -d</code>
+                    </div>
+                    <p class="mt-4"><strong>Der Rechner ist defekt, es gibt nur die Sicherung:</strong></p>
+                    <ol class="marker:text-blue-500">
+                        <li>Sicherung zurückkopieren. Windows: <code>robocopy E:\Abiplaner-Sicherung C:\ProgramData\Abiplaner-Server /E</code>, Docker: Befehl unten.</li>
+                        <li>Den Abiplaner-Server installieren (Docker: starten) und die Schule mit dem Einrichtungscode kurz neu anlegen.</li>
+                        <li>Unter <em>Verwaltung → Sicherungen</em> die jüngste Sicherung wiederherstellen. Danach gelten wieder die alten Benutzerkonten und Passwörter.</li>
+                    </ol>
+                    <div class="not-prose bg-slate-900 rounded-xl p-6 shadow-2xl border border-slate-800">
+                        <code class="text-slate-100 font-mono text-sm block mb-1 break-words">tar -C /mnt/sicherung -czf - sicherungen app-key | docker compose run --rm --no-deps -T --entrypoint tar abiplaner -C /data -xzf -</code>
+                    </div>
+                </div>
+                <div id="hilfe" class="my-10">
+                    <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">
+                        <span class="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-600 text-sm font-bold">8</span>
+                        Wenn etwas nicht klappt
+                    </h3>
+                    <ul class="marker:text-blue-500">
+                        <li><strong>Der Browser zeigt die Startseite des Schulnetzes oder gar nichts:</strong> Klappt die Adresse auf dem Server selbst, sperrt das Netz. Geben Sie der IT die Liste aus Abschnitt 1.</li>
+                        <li><strong>Der Browser warnt vor dem Zertifikat:</strong> Auf diesem Rechner fehlt das Stammzertifikat, oder die Adresse enthält einen anderen Namen als bei der Installation.</li>
+                        <li><strong>„Port 443 ist schon belegt“:</strong> Dort läuft ein anderer Webserver, unter Windows Server oft IIS. Beenden Sie ihn oder wählen Sie Port 8443; die Adresse endet dann auf <code>:8443</code>.</li>
+                        <li><strong>Der Dienst startet nicht:</strong> Startmenü <em>Abiplaner-Server → Status und Einrichtungscode</em> zeigt den letzten Fehler.</li>
+                        <li><strong>Passwort vergessen:</strong> Windows: Startmenü <em>Abiplaner-Server → Passwort neu setzen</em>. Docker: <code>docker compose exec abiplaner php artisan abiplaner:passwort name@schule.de</code></li>
+                        <li><strong>Deinstallieren:</strong> Windows-Einstellungen → Apps → Abiplaner-Server. Auf Nachfrage bleiben die Daten erhalten.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</main>
+
+<!-- ====== FOOTER ====== -->
+<footer class="bg-slate-900 text-slate-400 pt-14 pb-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-4 gap-10">
+        <div class="md:col-span-2">
+            <div class="flex items-center gap-2.5">
+                <img src="/assets/landing/logo.png" class="w-8 h-8 brightness-0 invert" alt="">
+                <span class="font-display text-xl text-white">AbiPlaner</span>
+            </div>
+            <p class="mt-3 text-sm max-w-xs leading-relaxed">
+                Open-Source-Planungssystem für die Oberstufe. Entwickelt an und für Schulen.
+            </p>
+        </div>
+        <div>
+            <div class="text-white text-xs uppercase tracking-widest font-semibold mb-3">Produkt</div>
+            <ul class="space-y-2 text-sm">
+                <li><a href="/#features" class="hover:text-white transition">Funktionen</a></li>
+                <li><a href="/#modules"  class="hover:text-white transition">Module</a></li>
+                <li><a href="/installation" class="hover:text-white transition">Download &amp; Installation</a></li>
+                <li><a href="https://github.com/abiplaner/abiplaner" rel="noopener" class="hover:text-white transition">Quelltext auf GitHub</a></li>
+                <li><a href="/contact"  class="hover:text-white transition">Anfrage & Kontakt</a></li>
+            </ul>
+        </div>
+        <div>
+            <div class="text-white text-xs uppercase tracking-widest font-semibold mb-3">Rechtliches</div>
+            <ul class="space-y-2 text-sm">
+                <li><a href="/imprint"  class="hover:text-white transition">Impressum</a></li>
+                <li><a href="/privacy"  class="hover:text-white transition">Datenschutz</a></li>
+                <li><a href="https://github.com/abiplaner/abiplaner/blob/main/CODE_SIGNING.md" rel="noopener" class="hover:text-white transition">Code signing policy</a></li>
+                <li><a href="/contact"  class="hover:text-white transition">Kontakt</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 pt-6 border-t border-slate-800 text-xs flex flex-wrap items-center justify-between gap-3">
+        <span>© 2026 Wilfried Trinkl · Freie Software unter der <a href="https://github.com/abiplaner/abiplaner/blob/main/LICENSE" rel="noopener" class="underline decoration-slate-600 hover:text-white">GNU AGPL-3.0</a></span>
+        <span>Laravel 13.30.1 · PHP 8.5</span>
+    </div>
+</footer>
+
+</body>
+</html>

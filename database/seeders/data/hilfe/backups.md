@@ -13,7 +13,8 @@ Abiplaner sichert außerdem selbst: einmal täglich und vor jedem
 Programm-Update. Oben steht der **Speicherort** der Sicherungen; in der
 Desktop-App öffnet ein Knopf den Ordner im Explorer bzw. Finder. Kopieren Sie
 die Sicherungen regelmäßig auf ein anderes Laufwerk — eine Sicherung auf
-demselben Rechner hilft nicht, wenn der Rechner ausfällt.
+demselben Rechner hilft nicht, wenn der Rechner ausfällt. Für den Schulserver
+beschreibt das Kapitel **Schulserver betreiben**, wie das automatisch geht.
 
 ## Erstellen
 
@@ -48,7 +49,7 @@ Vor jedem Schritt, der viel auf einmal verändert:
 
 Ganz unten auf der Seite: löscht **alle Daten** — Schule, Benutzerkonten,
 Schüler, Lehrkräfte, Planungen — und startet neu mit der Einrichtung. Zur
-Bestätigung tippen Sie das Wort ZURÜCKSETZEN ein und geben Ihr Passwort an.
+Bestätigung tippen Sie das Wort ZURÜCKSETZEN ein und geben auf dem Schulserver Ihr Passwort an.
 
 Vorher legt Abiplaner automatisch eine Sicherung „vor-zuruecksetzen“ an. Sie
 bleibt im Sicherungsordner; nach der neuen Einrichtung können Sie sie hier
