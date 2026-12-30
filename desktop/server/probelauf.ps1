@@ -196,6 +196,9 @@ try {
         $Pfad = Join-Path $Daten "protokolle\$Datei"
         if (Test-Path $Pfad) { Write-Host "--- $Datei"; Get-Content $Pfad -Tail 40 }
     }
+    Get-ChildItem (Join-Path $Daten 'storage\logs') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object {
+        Write-Host "--- $($_.Name)"; Get-Content $_.FullName -Tail 15 | ForEach-Object { $_.Substring(0, [Math]::Min(400, $_.Length)) }
+    }
     exit 1
 } finally {
     if (Test-Path $Exe) { & $Exe entfernen --mit-daten }

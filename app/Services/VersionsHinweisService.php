@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Http\Middleware\DesktopZugang;
 use App\Models\SchoolSetting;
 use App\Models\User;
+use Composer\CaBundle\CaBundle;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Hinweis auf neue Versionen im Schulserver.
@@ -92,9 +94,8 @@ class VersionsHinweisService
                 ->withOptions(array_filter([
                     'proxy' => config('abiplaner.internet_proxy') ?: null,
                     'allow_redirects' => ['max' => 5, 'protocols' => ['https']],
-                    // PHP für Windows bringt keine Stammzertifikate mit: die von
-                    // Windows nehmen, auch wegen eigener Zertifikate im Schulnetz.
-                    'curl' => PHP_OS_FAMILY === 'Windows' ? [CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA] : null,
+                    // PHP für Windows bringt keine Stammzertifikate mit.
+                    'verify' => PHP_OS_FAMILY === 'Windows' ? CaBundle::getBundledCaBundlePath() : null,
                 ]))
                 ->get(self::ADRESSE);
             $daten = $antwort->successful() ? $antwort->json() : null;
@@ -103,7 +104,8 @@ class VersionsHinweisService
                 // Etwa die Anmeldeseite eines Schulnetzes statt der Datei.
                 $fehler = 'Die Antwort war unverständlich (HTTP ' . $antwort->status() . ').';
             }
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            Log::warning('Suche nach neuen Versionen: ' . $e->getMessage());
             $fehler = 'Der Server hat abiplaner-bayern.de nicht erreicht.';
         }
 
