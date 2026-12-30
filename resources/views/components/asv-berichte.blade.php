@@ -5,7 +5,7 @@
     `asv_berichte` — diese Komponente zeigt sie nur an. Hat ein Import keine,
     rendert sie nichts. Eine neue Vorlage braucht daher keine Änderung hier.
 
-    variante="kasten": hervorgehobener Hinweis oben auf der Importseite
+    variante="kasten": hervorgehobener Hinweis auf der Importseite, unter dem Formular
     variante="knopf":  nur die Download-Knöpfe, etwa im Import-Leitfaden
 --}}
 @props(['schluessel', 'variante' => 'kasten'])
@@ -23,7 +23,7 @@
             </a>
         @endforeach
     @else
-        <div class="mb-6 bg-amber-50 border-2 border-amber-400 rounded-lg p-4 shadow-sm">
+        <div {{ $attributes->merge(['class' => 'bg-amber-50 border-2 border-amber-400 rounded-lg p-4 shadow-sm']) }}>
             <div class="flex items-start">
                 <div class="flex-shrink-0 text-amber-600 text-xl mr-3">📌</div>
                 <div class="flex-1">

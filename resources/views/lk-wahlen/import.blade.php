@@ -14,39 +14,6 @@
     <div class="py-12">
         <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
             
-            {{-- Anleitung --}}
-            <div class="mb-6 bg-blue-50 border-l-4 border-blue-400 p-4">
-                <div class="flex">
-                    <div class="flex-shrink-0">
-                        <svg class="h-5 w-5 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                        </svg>
-                    </div>
-                    <div class="ml-3">
-                        <h3 class="text-sm font-medium text-blue-800">CSV-Format</h3>
-                        <div class="mt-2 text-sm text-blue-700">
-                            <p class="mb-2">Die CSV-Datei muss folgendes Format haben (<strong>Export aus dem Infoportal</strong>):</p>
-                            <ul class="list-disc list-inside space-y-1">
-                                <li><strong>Zeile 1 (Header):</strong> Fächer-Namen in Spalten ab D</li>
-                                <li><strong>Struktur:</strong> Klasse; Name; Kommentar; Fach1; Fach2; ...</li>
-                                <li><strong>Format:</strong> Semikolon-getrennt (CSV)</li>
-                                <li><strong>Werte:</strong> "1" für Erstwahl, "2" für Zweitwahl</li>
-                            </ul>
-                            <p class="mt-3 font-medium">Beispiel:</p>
-                            <code class="block bg-white p-2 mt-1 rounded text-xs font-mono overflow-x-auto whitespace-pre">Klasse;Vollständiger Name;Kommentar;"Biologie";"Englisch"
-11a;Max Mustermann;;;1
-11a;Anna Schmidt;"Möchte Geo als 3. Fach";2;1</code>
-                            <p class="mt-3"><strong>Wichtig:</strong></p>
-                            <ul class="list-disc list-inside space-y-1 text-xs">
-                                <li>Schülername muss "Vorname Nachname" sein (Trennung beim letzten Leerzeichen)</li>
-                                <li>Fächer müssen im Header stehen (Suffixe wie " - B" werden entfernt)</li>
-                                <li>Schüler ohne Wahl werden nicht importiert</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             {{-- Fehleranzeige --}}
             @if ($errors->any())
                 <div class="mb-4 bg-red-50 border-l-4 border-red-400 p-4">
@@ -164,6 +131,39 @@
                             </button>
                         </div>
                     </form>
+                </div>
+            </div>
+
+            {{-- Anleitung --}}
+            <div class="mt-6 bg-blue-50 border-l-4 border-blue-400 p-4">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <svg class="h-5 w-5 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+                    <div class="ml-3">
+                        <h3 class="text-sm font-medium text-blue-800">CSV-Format</h3>
+                        <div class="mt-2 text-sm text-blue-700">
+                            <p class="mb-2">Die CSV-Datei muss folgendes Format haben (<strong>Export aus dem Infoportal</strong>):</p>
+                            <ul class="list-disc list-inside space-y-1">
+                                <li><strong>Zeile 1 (Header):</strong> Fächer-Namen in Spalten ab D</li>
+                                <li><strong>Struktur:</strong> Klasse; Name; Kommentar; Fach1; Fach2; ...</li>
+                                <li><strong>Format:</strong> Semikolon-getrennt (CSV)</li>
+                                <li><strong>Werte:</strong> "1" für Erstwahl, "2" für Zweitwahl</li>
+                            </ul>
+                            <p class="mt-3 font-medium">Beispiel:</p>
+                            <code class="block bg-white p-2 mt-1 rounded text-xs font-mono overflow-x-auto whitespace-pre">Klasse;Vollständiger Name;Kommentar;"Biologie";"Englisch"
+11a;Max Mustermann;;;1
+11a;Anna Schmidt;"Möchte Geo als 3. Fach";2;1</code>
+                            <p class="mt-3"><strong>Wichtig:</strong></p>
+                            <ul class="list-disc list-inside space-y-1 text-xs">
+                                <li>Schülername muss "Vorname Nachname" sein (Trennung beim letzten Leerzeichen)</li>
+                                <li>Fächer müssen im Header stehen (Suffixe wie " - B" werden entfernt)</li>
+                                <li>Schüler ohne Wahl werden nicht importiert</li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
             </div>
 

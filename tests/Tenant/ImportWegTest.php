@@ -217,6 +217,25 @@ class ImportWegTest extends TenantTestCase
         }
     }
 
+    public function test_import_seiten_zeigen_das_formular_vor_der_anleitung(): void
+    {
+        $seiten = [
+            'teachers.import.form' => ['name="file"', 'Woher stammen die Daten?', 'CSV-Format für Lehrer-Import'],
+            'import.form' => [
+                'id="file"', 'Woher stammen die Daten?', 'CSV-Format & Validierung', 'Was wird importiert?',
+                'id="simple_file"', 'eine Zeile pro Schüler',
+            ],
+            'absences.import.form' => ['name="files[]"', 'CSV-Export aus dem Infoportal'],
+            'lk-wahlen.import' => ['name="csv_file"', 'Die CSV-Datei muss folgendes Format haben'],
+            'wseminar-wahlen.import' => ['name="csv_file"', 'Die CSV-Datei muss folgendes Format haben'],
+            'timetable.upload' => ['name="timetable_file"', 'Untis Export'],
+        ];
+
+        foreach ($seiten as $route => $reihenfolge) {
+            $this->get(route($route))->assertOk()->assertSeeInOrder($reihenfolge, false);
+        }
+    }
+
     public function test_upload_masken_zeigen_eine_fehlermeldung_nur_einmal(): void
     {
         $masken = [

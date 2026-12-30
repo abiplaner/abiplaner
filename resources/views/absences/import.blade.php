@@ -14,13 +14,6 @@
     <div class="py-12">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
 
-            <div class="mb-6 bg-blue-50 border-l-4 border-blue-400 p-4 text-sm text-blue-800">
-                <p class="mb-1">CSV-Export aus dem Infoportal (Absenzenbericht), Semikolon-getrennt.</p>
-                <p class="mb-1">Sie können <strong>eine oder mehrere CSV-Dateien gleichzeitig</strong> (z.&thinsp;B. für Q12 und Q13 zusammen) auswählen oder die Jahrgänge nacheinander importieren — bestehende Absenzen des jeweils anderen Jahrgangs bleiben vollständig erhalten.</p>
-                <p>Schüler werden automatisch über Nachname + Vorname zugeordnet. Bei mehrdeutigen
-                   oder fehlenden Treffern können Sie die Zuordnung in der Vorschau manuell festlegen.</p>
-            </div>
-
             {{-- Fehlermeldungen gibt bereits layouts/app.blade.php aus. --}}
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
@@ -48,6 +41,13 @@
                         </div>
                     </form>
                 </div>
+            </div>
+
+            <div class="mt-6 bg-blue-50 border-l-4 border-blue-400 p-4 text-sm text-blue-800">
+                <p class="mb-1">CSV-Export aus dem Infoportal (Absenzenbericht), Semikolon-getrennt.</p>
+                <p class="mb-1">Sie können <strong>eine oder mehrere CSV-Dateien gleichzeitig</strong> (z.&thinsp;B. für Q12 und Q13 zusammen) auswählen oder die Jahrgänge nacheinander importieren — bestehende Absenzen des jeweils anderen Jahrgangs bleiben vollständig erhalten.</p>
+                <p>Schüler werden automatisch über Nachname + Vorname zugeordnet. Bei mehrdeutigen
+                   oder fehlenden Treffern können Sie die Zuordnung in der Vorschau manuell festlegen.</p>
             </div>
         </div>
     </div>
