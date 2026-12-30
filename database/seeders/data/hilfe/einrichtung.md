@@ -9,12 +9,14 @@ stichworte: einrichtung, checkliste, onboarding, erste schritte, planungsreife, 
 Die Seite *Einrichtung* zeigt, was Ihrer Schule bis zur Planung noch fehlt. Sie
 hat zwei Teile.
 
-## Drei Dateien einlesen
+## Daten einlesen
 
-Notwendig sind nur drei Dateien. Der Fortschrittsbalken zählt nur sie:
+Notwendig sind nur drei Schritte. Der Fortschrittsbalken zählt nur sie:
 
 1. **Lehrkräfte** aus ASV.
-2. **Schüler und Kurse** aus ASV. Der Import legt die Kurse und die fünf
+2. **Schüler und Kurse** aus ASV, Q13 und Q12 in einem Durchgang. Fehlt die
+   Q12, steht das in der Zeile; Sie können sie nachreichen oder überspringen,
+   die Planung der Q13 geht auch ohne sie. Der Import legt die Kurse und die fünf
    Prüfungen je Prüfling gleich mit an. Fehlt danach einem Kurs die Lehrkraft
    oder einem Prüfling eine Prüfung, steht das in der Zeile.
 3. **Stundenplan** aus Untis. Daraus liest die Kolloquiumsplanung, an welchen
@@ -22,7 +24,7 @@ Notwendig sind nur drei Dateien. Der Fortschrittsbalken zählt nur sie:
 
 Jede Zeile hat drei Verweise: **Anleitung** (Exportweg im Quellsystem und
 Spaltenbedeutung), **Vorlage** (eine Beispieldatei) und **Einlesen** (die
-Importmaske). Dieselben Zeilen stehen auf der Startseite, solange eine Datei
+Importmaske). Dieselben Zeilen stehen auf der Startseite, solange etwas
 fehlt.
 
 **Erst die Lehrkräfte, dann die Schüler.** Der Schülerimport legt für jedes

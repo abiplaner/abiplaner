@@ -42,6 +42,9 @@ class SetupChecklistService
     public const STATUS_PARTIAL = 'partial';
     public const STATUS_OPEN = 'open';
 
+    /** Vermerk in school_settings, dahinter die Id des Prüfungszeitraums. */
+    public const OHNE_Q12 = 'einrichtung.ohne_q12.';
+
     public const GRUPPE_EINLESEN = 'einlesen';
     public const GRUPPE_ANPASSEN = 'anpassen';
 
@@ -65,7 +68,7 @@ class SetupChecklistService
     /**
      * Alle Punkte, erst die einzulesenden, dann die anzupassenden.
      *
-     * @return list<array{key: string, title: string, description: string, status: string, detail: string, route: string|null, hint: string|null, gruppe: string, required: bool, guide: string|null}>
+     * @return list<array{key: string, title: string, description: string, status: string, detail: string, route: string|null, hint: string|null, gruppe: string, required: bool, guide: string|null, fehlt: string|null, knopf?: string, ueberspringen?: string}>
      */
     public function items(): array
     {
@@ -84,6 +87,8 @@ class SetupChecklistService
             fn (array $item): array => $item + [
                 'required' => $item['gruppe'] === self::GRUPPE_EINLESEN,
                 'guide' => self::LEITFAEDEN[$item['key']] ?? null,
+                // Was noch einzulesen ist, für „Als Nächstes: …“.
+                'fehlt' => $item['status'] === self::STATUS_OPEN ? $item['title'] : null,
             ],
             $items
         );
@@ -141,47 +146,92 @@ class SetupChecklistService
 
     /**
      * Schüler samt allem, was der Import mit anlegt: Kurse und die fünf
-     * Prüfungen je Prüfling. Teilweise erledigt, wenn ein Kurs ohne Lehrkraft
-     * dasteht oder ein Prüfling ohne Prüfung.
+     * Prüfungen je Prüfling. Teilweise erledigt, wenn eine der beiden Stufen
+     * fehlt, ein Kurs ohne Lehrkraft dasteht oder ein Prüfling ohne Prüfung.
+     *
+     * Die Q12 lässt sich überspringen: Die Abiturplanung braucht nur die Q13.
      */
     private function schueler(): array
     {
         $periodId = $this->examPeriods->currentId();
+        $stufen = Student::where('exam_period_id', $periodId)
+            ->selectRaw('grade, count(*) as anzahl')->groupBy('grade')->pluck('anzahl', 'grade');
+        $q13 = (int) ($stufen['13'] ?? 0);
+        $q12 = (int) ($stufen['12'] ?? 0);
+        $ohneQ12 = $q12 === 0 && $periodId !== null && $this->q12Uebersprungen($periodId);
 
-        if ($periodId === null) {
-            $schueler = $prueflinge = $kurse = $ohneLehrer = $ohnePruefung = $zuordnungen = 0;
-        } else {
-            $schueler = Student::where('exam_period_id', $periodId)->count();
-            $prueflingIds = Student::where('exam_period_id', $periodId)->where('grade', '13')->pluck('id');
-            $prueflinge = $prueflingIds->count();
-            $kurse = Course::where('exam_period_id', $periodId)->count();
-            $ohneLehrer = Course::where('exam_period_id', $periodId)->whereNull('teacher_id')->count();
-            $zuordnungen = $prueflinge === 0 ? 0 : StudentExam::whereIn('student_id', $prueflingIds)->count();
-            $ohnePruefung = $prueflinge === 0 ? 0
-                : $prueflinge - StudentExam::whereIn('student_id', $prueflingIds)->distinct()->count('student_id');
-        }
+        $prueflingIds = Student::where('exam_period_id', $periodId)->where('grade', '13')->pluck('id');
+        $kurse = Course::where('exam_period_id', $periodId)->count();
+        $ohneLehrer = Course::where('exam_period_id', $periodId)->whereNull('teacher_id')->count();
+        $zuordnungen = StudentExam::whereIn('student_id', $prueflingIds)->count();
+        $ohnePruefung = $q13 - StudentExam::whereIn('student_id', $prueflingIds)->distinct()->count('student_id');
 
-        $hinweise = array_filter([
+        $offen = $q13 + $q12 === 0;
+        $fehlendeStufe = match (true) {
+            $offen => null,
+            $q13 === 0 => 'Q13',
+            $q12 === 0 && ! $ohneQ12 => 'Q12',
+            default => null,
+        };
+
+        $nachtragen = array_filter([
             $ohneLehrer > 0 ? $ohneLehrer . ' Kurse ohne Lehrkraft' : null,
             $ohnePruefung > 0 ? $ohnePruefung . ' Prüflinge ohne Prüfung' : null,
         ]);
+        $hinweise = array_filter([
+            $fehlendeStufe !== null ? "Die {$fehlendeStufe} fehlt noch." : null,
+            $nachtragen !== [] ? implode(', ', $nachtragen) . ' — in der Kurs- bzw. Schülerliste nachtragen.' : null,
+        ]);
 
-        return [
+        $punkt = [
             'key' => 'schueler',
             'title' => 'Schüler und Kurse',
-            'description' => 'Aus ASV: der Jahrgang mit seinen fünf Abiturprüfungen. Kurse und Prüfungszuordnungen entstehen dabei mit.',
+            'description' => 'Aus ASV: Q13 und Q12 mit ihren fünf Abiturprüfungen, je Stufe eine Datei. Kurse und Prüfungszuordnungen entstehen dabei mit.',
             'status' => match (true) {
-                $schueler === 0 => self::STATUS_OPEN,
+                $offen => self::STATUS_OPEN,
                 $hinweise !== [] => self::STATUS_PARTIAL,
                 default => self::STATUS_DONE,
             },
-            'detail' => $schueler === 0
+            'detail' => $offen
                 ? 'Noch keine Schüler im aktuellen Prüfungszeitraum'
-                : "{$schueler} Schüler ({$prueflinge} in Q13), {$kurse} Kurse, {$zuordnungen} Prüfungen",
+                : implode(' · ', [
+                    $q13 > 0 ? "Q13: {$q13} Schüler, {$zuordnungen} Prüfungen" : 'Q13 fehlt noch',
+                    match (true) {
+                        $q12 > 0 => "Q12: {$q12} Schüler",
+                        $ohneQ12 => 'Q12 übersprungen',
+                        default => 'Q12 fehlt noch',
+                    },
+                    "{$kurse} Kurse",
+                ]),
             'route' => 'import.form',
-            'hint' => $hinweise !== [] ? implode(', ', $hinweise) . ' — in der Kurs- bzw. Schülerliste nachtragen.' : null,
+            'hint' => $hinweise !== [] ? implode(' ', $hinweise) : null,
             'gruppe' => self::GRUPPE_EINLESEN,
         ];
+
+        if ($fehlendeStufe !== null) {
+            $punkt['fehlt'] = "Schüler der {$fehlendeStufe}";
+            $punkt['knopf'] = "{$fehlendeStufe} einlesen";
+        }
+        if ($fehlendeStufe === 'Q12') {
+            $punkt['ueberspringen'] = 'setup.q12-ueberspringen';
+        }
+
+        return $punkt;
+    }
+
+    /** Merkt für den aktuellen Prüfungszeitraum, dass die Q12 nicht eingelesen wird. */
+    public function q12Ueberspringen(): void
+    {
+        $periodId = $this->examPeriods->currentId();
+
+        if ($periodId !== null) {
+            SchoolSetting::set(self::OHNE_Q12 . $periodId, '1');
+        }
+    }
+
+    private function q12Uebersprungen(int $periodId): bool
+    {
+        return SchoolSetting::get(self::OHNE_Q12 . $periodId) === '1';
     }
 
     private function stundenplan(): array
@@ -306,7 +356,7 @@ class SetupChecklistService
 
     private function schuleinstellungen(): array
     {
-        $anzahl = SchoolSetting::whereNotNull('value')->count();
+        $anzahl = SchoolSetting::whereNotNull('value')->where('key', 'not like', self::OHNE_Q12 . '%')->count();
 
         return [
             'key' => 'schuleinstellungen',

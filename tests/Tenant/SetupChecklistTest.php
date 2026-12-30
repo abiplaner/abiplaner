@@ -123,7 +123,7 @@ class SetupChecklistTest extends TenantTestCase
             $response->assertOk();
             $response->assertViewIs('setup.index');
             $response->assertViewHas('progress');
-            $response->assertSee('Drei Dateien einlesen');
+            $response->assertSee('Daten einlesen');
             $response->assertSee('Vorbelegt');
             $response->assertSee('Lehrkräfte');
             $response->assertSee('Stundenplan');

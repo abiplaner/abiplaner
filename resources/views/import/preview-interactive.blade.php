@@ -14,134 +14,70 @@
     <div class="py-12" x-data="importPreview()">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
             
-            {{-- Statistiken --}}
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-                    <h3 class="text-lg font-semibold mb-4">📊 Import-Statistik</h3>
-                    <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
-                        <div class="text-center p-4 bg-blue-50 rounded-lg">
-                            <div class="text-2xl font-bold text-blue-600" x-text="totalStudents"></div>
-                            <div class="text-sm text-gray-600">Schüler gefunden</div>
-                        </div>
-                        <div class="text-center p-4 bg-green-50 rounded-lg">
-                            <div class="text-2xl font-bold text-green-600" x-text="validStudents"></div>
-                            <div class="text-sm text-gray-600">Werden importiert</div>
-                        </div>
-                        <div class="text-center p-4 bg-gray-50 rounded-lg">
-                            <div class="text-2xl font-bold text-gray-600" x-text="skippedStudents"></div>
-                            <div class="text-sm text-gray-600">Übersprungen</div>
-                        </div>
-                        <div class="text-center p-4 bg-red-50 rounded-lg">
-                            <div class="text-2xl font-bold text-red-600" x-text="errorCount"></div>
-                            <div class="text-sm text-gray-600">Mit Fehlern</div>
-                        </div>
-                        <div class="text-center p-4 bg-yellow-50 rounded-lg">
-                            <div class="text-2xl font-bold text-yellow-600" x-text="Object.keys(corrections).length"></div>
-                            <div class="text-sm text-gray-600">Korrekturen</div>
-                        </div>
-                    </div>
-                    
-                    <div x-show="errorCount > 0" class="mt-4 p-4 bg-yellow-50 border-l-4 border-yellow-400">
-                        <div class="flex">
-                            <div class="flex-shrink-0">
-                                <svg class="h-5 w-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-                                </svg>
-                            </div>
-                            <div class="ml-3">
-                                <h3 class="text-sm font-medium text-yellow-800">⚠️ Fehler gefunden - Korrektur möglich</h3>
-                                <div class="mt-2 text-sm text-yellow-700">
-                                    Klicken Sie auf die rot markierten Felder, um Korrekturen vorzunehmen. 
-                                    Ihre Änderungen werden automatisch auf alle gleichen Fälle angewendet.
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div x-show="errorCount === 0" class="mt-4 p-4 bg-green-50 border-l-4 border-green-400">
-                        <div class="flex">
-                            <div class="flex-shrink-0">
-                                <svg class="h-5 w-5 text-green-400" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                                </svg>
-                            </div>
-                            <div class="ml-3">
-                                <h3 class="text-sm font-medium text-green-800">✅ Alle Daten gültig!</h3>
-                                <div class="mt-2 text-sm text-green-700">
-                                    Sie können den Import jetzt durchführen.
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            {{-- Hinweis: alles gültig oder erst korrigieren --}}
+            <div x-show="errorCount > 0" class="p-4 bg-yellow-50 border-l-4 border-yellow-400 text-sm text-yellow-800">
+                <strong>Fehler gefunden, Korrektur möglich.</strong>
+                Klicken Sie auf die rot markierten Felder. Ihre Änderung gilt für alle gleichen Fälle, auch in der anderen Datei.
+            </div>
+            <div x-show="sperrgrund === ''" class="p-4 bg-green-50 border-l-4 border-green-400 text-sm text-green-800">
+                <strong>Alle Daten gültig.</strong> Sie können den Import jetzt durchführen.
             </div>
 
-            {{-- Import-Formular: über der Tabelle, damit Stufe und Löschoption nicht zu übersehen sind --}}
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-                    <form id="importForm"
-                          action="{{ route('import.process') }}" 
-                          method="POST" 
-                          @submit="submitImport($event)"
-                          class="space-y-4">
-                        @csrf
-                        
-                        <input type="hidden" name="temp_path" value="{{ $tempPath }}">
-                        <input type="hidden" name="delimiter" value="{{ $delimiter }}">
-                        <input type="hidden" name="corrections" x-model="correctionsJson">
-                        
-                        <div class="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                            <div class="flex flex-wrap items-center justify-between gap-3">
-                                <div class="flex items-center">
-                                    <svg class="w-5 h-5 text-blue-600 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                                    </svg>
-                                    <label for="grade_select" class="text-sm font-medium text-blue-900 mr-2">
-                                        Jahrgangsstufe für diesen Import:
-                                    </label>
-                                    <select name="grade" id="grade_select" x-model="stufe"
-                                            class="rounded-md border-blue-300 text-sm font-semibold text-blue-900 bg-white focus:border-blue-500 focus:ring-blue-500 py-1">
-                                        <option value="13" {{ $grade === '13' ? 'selected' : '' }}>Q13 (13. Klasse)</option>
-                                        <option value="12" {{ $grade === '12' ? 'selected' : '' }}>Q12 (12. Klasse)</option>
-                                        <option value="11" {{ $grade === '11' ? 'selected' : '' }}>Q11 (11. Klasse)</option>
-                                    </select>
+            {{-- Import-Formular: über den Tabellen, damit Stufe und Löschoption nicht zu übersehen sind --}}
+            <form id="importForm" action="{{ route('import.process') }}" method="POST" @submit="submitImport($event)"
+                  class="grid gap-6 {{ count($dateien) > 1 ? 'lg:grid-cols-2' : '' }}">
+                @csrf
+                <input type="hidden" name="delimiter" value="{{ $delimiter }}">
+                <input type="hidden" name="corrections" x-model="correctionsJson">
+
+                @foreach ($dateien as $i => $datei)
+                    <section class="bg-white shadow-sm sm:rounded-lg p-6">
+                        <input type="hidden" name="dateien[{{ $i }}][temp_path]" value="{{ $datei['tempPath'] }}">
+
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <h3 class="text-lg font-semibold">Jahrgangsstufe Q<span x-text="dateien[{{ $i }}].stufe">{{ $datei['grade'] }}</span></h3>
+                            <select name="dateien[{{ $i }}][grade]" x-model="dateien[{{ $i }}].stufe"
+                                    aria-label="Jahrgangsstufe von {{ $datei['name'] }}"
+                                    class="rounded-md border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500 py-1">
+                                @foreach (['13', '12', '11'] as $stufe)
+                                    <option value="{{ $stufe }}" @selected($datei['grade'] === $stufe)>Q{{ $stufe }} ({{ $stufe }}. Klasse)</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <p class="text-sm text-gray-500 mt-1 break-words">
+                            {{ $datei['name'] }} ·
+                            {{ $datei['erkannt'] ? 'Stufe an den Kurscodes erkannt' : 'Stufe nicht erkannt, bitte prüfen' }}
+                        </p>
+
+                        <dl class="grid grid-cols-3 gap-3 mt-4 text-center">
+                            @foreach (['schueler' => 'Schüler', 'kurse' => 'Kurse', 'pruefungen' => 'Prüfungen'] as $art => $name)
+                                <div class="flex flex-col-reverse p-3 bg-blue-50 rounded-lg">
+                                    <dt class="text-sm text-gray-600">{{ $name }}</dt>
+                                    <dd class="text-2xl font-bold text-blue-600">{{ $datei['zahlen'][$art] }}</dd>
                                 </div>
-                                @if(!empty($gradeAutoDetected))
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
-                                        ⚡ Automatisch anhand der Kurscodes (Q{{ $grade }}) erkannt
-                                    </span>
-                                @endif
-                            </div>
-                            <p class="text-xs text-blue-700 mt-1.5 ml-7">
-                                Beim Import werden nur Schüler dieser Jahrgangsstufe aktualisiert/ersetzt. Schüler, Kurse und Absenzen der anderen Jahrgangsstufe bleiben vollständig erhalten.
-                            </p>
-                            <p class="text-xs text-blue-700 mt-1 ml-7">
-                                Kurse der Q12 beginnen mit „1“, Kurse der Q13 mit „2“, jahrgangsübergreifende mit „3“. Passt die Datei nicht zur gewählten Stufe, lehnt der Import sie ab.
-                            </p>
-                            @if(!empty($fremdeKurse))
-                                <p class="text-sm text-red-700 bg-red-50 border border-red-300 rounded px-3 py-2 mt-2 ml-7">
-                                    {{ $fremdeKurseMeldung }}
-                                </p>
-                            @endif
-                        </div>
-                        
-                        <div class="flex items-center">
-                            <input type="checkbox" 
-                                   name="clear_existing" 
-                                   id="clear_existing" 
-                                   value="1"
-                                   checked
-                                   class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
-                            <label for="clear_existing" class="ml-2 block text-sm text-gray-700">
-                                Alte Schüler und Kurse der Jahrgangsstufe Q<span x-text="stufe">{{ $grade }}</span> löschen (empfohlen)
-                            </label>
-                        </div>
-                    </form>
-                </div>
-            </div>
+                            @endforeach
+                        </dl>
+                        <p class="text-sm mt-3" x-show="uebersprungen(dateien[{{ $i }}]) > 0 || fehler(dateien[{{ $i }}]) > 0">
+                            <span class="text-red-700" x-show="fehler(dateien[{{ $i }}]) > 0">Felder mit Fehlern: <span x-text="fehler(dateien[{{ $i }}])"></span>.</span>
+                            <span class="text-gray-600" x-show="uebersprungen(dateien[{{ $i }}]) > 0">Ohne Kurse, werden übersprungen: <span x-text="uebersprungen(dateien[{{ $i }}])"></span>.</span>
+                        </p>
+
+                        @if ($datei['fremdeStufe'] !== '')
+                            <p class="text-sm text-red-700 bg-red-50 border border-red-300 rounded px-3 py-2 mt-3">{{ $datei['fremdeStufe'] }}</p>
+                        @endif
+
+                        <label class="mt-4 flex items-start gap-2 text-sm text-gray-700">
+                            <input type="checkbox" name="dateien[{{ $i }}][clear_existing]" value="1" checked
+                                   class="mt-0.5 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                            <span>Alte Schüler und Kurse der Jahrgangsstufe Q<span x-text="dateien[{{ $i }}].stufe">{{ $datei['grade'] }}</span> löschen (empfohlen).
+                                Die übrigen Jahrgangsstufen bleiben erhalten.</span>
+                        </label>
+                    </section>
+                @endforeach
+            </form>
 
             <x-import-leiste form="importForm" :abbrechen-url="route('import.form')">
-                {{ $examPeriod->name }}, Jahrgangsstufe Q<span x-text="stufe">{{ $grade }}</span>
+                {{ $examPeriod->name }}, <span x-text="stufenText"></span>
                 <x-slot:knopf>
                     <p id="importForm-grund" class="text-sm text-red-700" x-show="sperrgrund" x-text="sperrgrund" x-cloak></p>
                     <button type="submit" form="importForm" data-busy="Wird importiert …"
@@ -202,10 +138,11 @@
                 </div>
             </div>
 
-            {{-- Schülerliste --}}
+            {{-- Schülerlisten, je Datei eine --}}
+            <template x-for="(datei, d) in dateien" :key="d">
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">
-                    <h3 class="text-lg font-semibold mb-4">👥 Schüler-Vorschau (<span x-text="totalStudents"></span> Schüler)</h3>
+                    <h3 class="text-lg font-semibold mb-4">Q<span x-text="datei.stufe"></span>: Schüler-Vorschau (<span x-text="datei.students.length"></span> Schüler)</h3>
                     
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200">
@@ -222,7 +159,7 @@
                                 </tr>
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-200">
-                                <template x-for="(student, idx) in students" :key="idx">
+                                <template x-for="(student, idx) in datei.students" :key="idx">
                                     <tr :class="{
                                         'bg-red-50': getStudentHasErrors(student),
                                         'bg-gray-50': !getStudentHasErrors(student) && !student.will_be_imported,
@@ -237,7 +174,7 @@
                                                 <div x-show="student[examType].course" 
                                                      :class="getExamClass(student, examType)"
                                                      class="p-2 rounded cursor-pointer"
-                                                     @click="openEditor(student, examType, idx)">
+                                                     @click="openEditor(student, examType)">
                                                     <div class="font-medium" 
                                                          x-text="student[examType].subject_name || student[examType].subject_code || '?'"></div>
                                                     <div class="text-xs" 
@@ -284,6 +221,7 @@
                     </div>
                 </div>
             </div>
+            </template>
 
             {{-- Editor Modal --}}
             <div x-show="showEditor" 
@@ -352,21 +290,26 @@
         </div>
     </div>
 
+    @php
+        // Vorab: @json zerlegt seinen Ausdruck an den Kommas.
+        $vorschau = array_map(fn (array $datei): array => [
+            'students' => $datei['preview']['students'],
+            'stufe' => $datei['grade'],
+            'geprueft' => $datei['grade'],
+            'fremd' => $datei['fremdeStufe'] !== '',
+        ], $dateien);
+    @endphp
     <script @cspNonce>
         function importPreview() {
             return {
-                students: @json($preview['students']),
+                dateien: @json($vorschau),
                 availableTeachers: @json($availableTeachers),
                 corrections: {},
                 showEditor: false,
                 currentStudent: null,
                 currentExam: null,
                 currentExamType: null,
-                currentStudentIndex: null,
                 selectedTeacher: '',
-                stufe: @json((string) $grade),
-                erkannteStufe: @json((string) $grade),
-                fremdeKurse: @json(!empty($fremdeKurse)),
 
                 // Warum der Import gerade nicht geht; leer, wenn er geht.
                 get sperrgrund() {
@@ -375,45 +318,52 @@
                             ? 'Bitte zuerst das rot markierte Feld korrigieren.'
                             : `Bitte zuerst die ${this.errorCount} rot markierten Felder korrigieren.`;
                     }
+                    const stufen = this.dateien.map(datei => datei.stufe);
+                    if (new Set(stufen).size < stufen.length) {
+                        return 'Zwei Dateien haben dieselbe Jahrgangsstufe.';
+                    }
                     // Nur für die geprüfte Stufe bekannt; bei einer anderen Wahl
                     // entscheidet der Import selbst.
-                    if (this.fremdeKurse && this.stufe === this.erkannteStufe) {
-                        return 'Die Kurse der Datei passen nicht zur gewählten Jahrgangsstufe.';
+                    const fremd = this.dateien.find(datei => datei.fremd && datei.stufe === datei.geprueft);
+                    if (fremd) {
+                        return `Die Kurse der Datei passen nicht zur Q${fremd.stufe}.`;
                     }
-                    if (this.validStudents === 0) {
-                        return 'Die Datei enthält keinen Schüler, der sich importieren lässt.';
+                    const leer = this.dateien.find(datei => this.gueltige(datei) === 0);
+                    if (leer) {
+                        return `Die Datei der Q${leer.stufe} enthält keinen Schüler, der sich importieren lässt.`;
                     }
                     return '';
                 },
 
-                get totalStudents() {
-                    return this.students.length;
+                get stufenText() {
+                    return this.dateien.map(datei => `Q${datei.stufe}`).join(' und ');
                 },
-                
+
                 get errorCount() {
-                    let count = 0;
-                    this.students.forEach(student => {
-                        ['s1', 's2', 's3', 'k1', 'k2'].forEach(examType => {
-                            if (this.getExamHasError(student, examType)) {
-                                count++;
-                            }
-                        });
-                    });
-                    return count;
+                    return this.dateien.reduce((summe, datei) => summe + this.fehler(datei), 0);
                 },
-                
+
                 get validStudents() {
-                    return this.students.filter(student => !this.getStudentHasErrors(student) && student.will_be_imported).length;
+                    return this.dateien.reduce((summe, datei) => summe + this.gueltige(datei), 0);
                 },
-                
-                get skippedStudents() {
-                    return this.students.filter(student => !student.will_be_imported).length;
+
+                fehler(datei) {
+                    return datei.students.reduce((summe, student) => summe
+                        + ['s1', 's2', 's3', 'k1', 'k2'].filter(art => this.getExamHasError(student, art)).length, 0);
                 },
-                
+
+                gueltige(datei) {
+                    return datei.students.filter(student => !this.getStudentHasErrors(student) && student.will_be_imported).length;
+                },
+
+                uebersprungen(datei) {
+                    return datei.students.filter(student => !student.will_be_imported).length;
+                },
+
                 get correctionsJson() {
                     return JSON.stringify(this.corrections);
                 },
-                
+
                 getExamHasError(student, examType) {
                     const exam = student[examType];
                     if (!exam || !exam.course) return false;
@@ -452,7 +402,7 @@
                     return null;
                 },
                 
-                openEditor(student, examType, studentIndex) {
+                openEditor(student, examType) {
                     const exam = student[examType];
                     
                     // Nur bei Fehlern öffnen
@@ -463,7 +413,6 @@
                     this.currentStudent = student;
                     this.currentExam = exam;
                     this.currentExamType = examType;
-                    this.currentStudentIndex = studentIndex;
                     this.selectedTeacher = this.getCorrectedTeacher(exam.teacher) || '';
                     this.showEditor = true;
                 },
@@ -473,7 +422,6 @@
                     this.currentStudent = null;
                     this.currentExam = null;
                     this.currentExamType = null;
-                    this.currentStudentIndex = null;
                     this.selectedTeacher = '';
                 },
                 
@@ -508,7 +456,7 @@
                 // Absenden, sperrt den Knopf und zeigt den Wartetext.
                 submitImport(ereignis) {
                     if (this.sperrgrund !== ''
-                        || !confirm(`Möchten Sie die ${this.validStudents} Schüler jetzt importieren?`)) {
+                        || !confirm(`Möchten Sie die ${this.validStudents} Schüler (${this.stufenText}) jetzt importieren?`)) {
                         ereignis.preventDefault();
                     }
                 }

@@ -6,7 +6,7 @@ routen: setup.imports, import, teachers.import
 stichworte: import, csv, asv, untis, vorlage, beispieldatei, lehrkräfte, schüler
 ---
 
-Drei Dateien bringen eine Schule bis zur Planungsreife. Zu jeder steht unter
+Drei Importe bringen eine Schule bis zur Planungsreife. Zu jeder steht unter
 *Einrichtung → Geführte Importe* der Weg im Quellsystem, die Bedeutung jeder
 Spalte und eine **Vorlage zum Herunterladen** mit erfundenen, aber gültigen
 Beispieldaten.
@@ -52,15 +52,35 @@ Form: eine Zeile mit dem Namen, die nächste mit der Nummer und den fünf
 Prüfungen (S1 bis S3 schriftlich, K1 und K2 mündlich), jede mit Kurscode und
 Lehrerkürzel.
 
-- In der Maske wählen Sie zusätzlich **Trennzeichen** und **Jahrgangsstufe**
-  (Q13 ist vorbelegt).
+- Geben Sie in ASV **je eine Datei für die Q13 und die Q12** aus und wählen Sie
+  in der Maske **beide zusammen** (Strg- bzw. Cmd-Taste gedrückt halten). Eine
+  einzelne Datei geht auch.
+- Die Jahrgangsstufe erkennt der Import an den Kurscodes: Kurse der Q12
+  beginnen mit „1“, Kurse der Q13 mit „2“. Die Auswahl in der Maske gilt nur,
+  wenn das nicht klappt.
+- Die Vorschau zeigt je Datei die Zahl der Schüler, Kurse und Prüfungen.
+  Eingelesen werden **alle Dateien oder keine**: Stimmt an einer etwas nicht,
+  bleibt der bisherige Stand beider Stufen erhalten.
+- **„Nur Änderungen anzeigen“** vergleicht die Datei mit dem Bestand und ändert
+  nur die Unterschiede; die Planung bleibt stehen. Prüfungen, die nicht mehr in
+  der Datei stehen, sind einzeln aufgeführt und werden beim Importieren
+  **gelöscht**. Hängt daran schon etwas — Kolloquiumstermin, Sitzplatz, Punkte,
+  Zusatzprüfung, Beisitz —, steht das in der Zeile. Schüler, die in der Datei
+  fehlen, bleiben erhalten.
+- Ändert sich zwischen Vorschau und Bestätigung etwas am Bestand, importiert
+  Abiplaner nicht, sondern zeigt den neuen Vergleich.
+- Bevor ein Import Vorhandenes löscht, legt Abiplaner eine Sicherung mit dem
+  Namen „vor-import“ an; die letzten fünf bleiben erhalten.
+- Ohne Q12 gilt der Schritt als unvollständig. Brauchen Sie die Q12 nicht,
+  klicken Sie auf der Startseite auf **„Q12 überspringen“**; später einlesen
+  geht trotzdem.
 - Kurse legt dieser Import selbst an; Lehrkräfte nicht.
 - Fehlt ein Lehrerkürzel, steht der Kurs danach als „ohne Lehrkraft" in der
   Kursliste.
 - Geschrieben wird in den **aktuellen Prüfungszeitraum**. Prüfen Sie vorher
   oben rechts, dass der richtige eingestellt ist.
 
-Für Jahrgänge ohne Prüfungszuordnung — etwa Q12 — gibt es daneben die **einfache
+Für Jahrgänge ohne Prüfungszuordnung — etwa die Q11 — gibt es daneben die **einfache
 Jahrgangsliste**: nur Namen, keine Kurse.
 
 ## Stundenplan aus Untis

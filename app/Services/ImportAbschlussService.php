@@ -40,10 +40,7 @@ class ImportAbschlussService
 
         $meldung = rtrim($meldung);
         $einlesen = array_filter($this->checkliste->items(), fn (array $punkt): bool => $punkt['required']);
-        $fehlend = array_column(array_filter(
-            $einlesen,
-            fn (array $punkt): bool => $punkt['status'] === SetupChecklistService::STATUS_OPEN
-        ), 'title');
+        $fehlend = array_filter(array_column($einlesen, 'fehlt'));
 
         if ($fehlend !== []) {
             return redirect()->route('dashboard')
@@ -56,9 +53,9 @@ class ImportAbschlussService
         return redirect()->route('dashboard')
             ->with('success', implode("\n", [
                 $meldung,
-                'Alle Daten sind eingelesen. Weiter geht es mit der Kolloquiumsplanung.',
+                'Alle Daten sind eingelesen. Weiter geht es mit dem schriftlichen Abitur (Termine, Räume, Aufsichten), danach folgt die Kolloquiumsplanung.',
                 ...$hinweise,
             ]))
-            ->with('success_link', ['url' => route('planning.index'), 'text' => 'Zur Kolloquiumsplanung →']);
+            ->with('success_link', ['url' => route('written-exams.dates.index'), 'text' => 'Zum schriftlichen Abitur →']);
     }
 }

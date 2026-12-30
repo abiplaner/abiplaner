@@ -32,7 +32,7 @@
             {{-- Upload-Formular --}}
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">
-                    <h3 class="text-lg font-semibold mb-4">CSV-Datei hochladen</h3>
+                    <h3 class="text-lg font-semibold mb-4">Q13 und Q12 hochladen</h3>
 
                     {{-- Fehlermeldungen gibt bereits layouts/app.blade.php aus. --}}
 
@@ -42,15 +42,19 @@
                         {{-- Datei-Upload --}}
                         <div>
                             <label for="file" class="block text-sm font-medium text-gray-700 mb-2">
-                                CSV-Datei auswählen *
+                                CSV-Dateien auswählen (Q13 und Q12 gemeinsam) *
                             </label>
                             <input type="file" 
-                                   name="file" 
+                                   name="files[]" 
                                    id="file" 
                                    accept=".csv,.txt"
+                                   multiple
                                    required
                                    class="block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none focus:border-blue-500">
-                            <p class="mt-1 text-sm text-gray-500">Nur CSV-Dateien (.csv, .txt)</p>
+                            <p class="mt-1 text-sm text-gray-500">
+                                Je Jahrgangsstufe eine Datei (.csv, .txt). Mehrere wählen Sie mit gedrückter Strg- bzw. Cmd-Taste aus.
+                                Eine einzelne Datei geht auch.
+                            </p>
                         </div>
 
                         {{-- Trennzeichen --}}
@@ -72,7 +76,7 @@
                         {{-- Jahrgangsstufe --}}
                         <div>
                             <label for="grade" class="block text-sm font-medium text-gray-700 mb-2">
-                                📚 Jahrgangsstufe *
+                                Jahrgangsstufe, falls nicht erkennbar *
                             </label>
                             <select name="grade" 
                                     id="grade" 
@@ -83,7 +87,8 @@
                                 <option value="11">Q11 (11. Klasse)</option>
                             </select>
                             <p class="mt-1 text-sm text-gray-500">
-                                ⚠️ Beim Import werden nur Schüler dieser Jahrgangsstufe ersetzt
+                                Die Stufe erkennt der Import an den Kurscodes: Kurse der Q12 beginnen mit „1“, Kurse der Q13 mit „2“.
+                                Die Auswahl gilt nur für Dateien, in denen das nicht klappt.
                             </p>
                         </div>
 
@@ -118,7 +123,7 @@
                             Woher stammen die Daten? (ASV-Berichtsbibliothek)
                         </h3>
                         <p class="mt-1 text-sm text-amber-900">
-                            Exportieren Sie die CSV-Datei in der <strong>ASV-Berichtsbibliothek</strong> im Bereich
+                            Exportieren Sie je eine CSV-Datei für die Q13 und die Q12 in der <strong>ASV-Berichtsbibliothek</strong> im Bereich
                             <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-amber-200 text-amber-900">Schüler</span>
                             über den Bericht
                             <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-amber-200 text-amber-900">Abiturfächer Kurse</span>.

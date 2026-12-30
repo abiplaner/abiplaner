@@ -3,14 +3,17 @@
 namespace Tests\Tenant;
 
 use App\Models\Student;
+use App\Models\StudentExam;
 use App\Models\Teacher;
 use App\Models\TimetableEntry;
 use App\Models\User;
 use App\Services\ImportLeitfadenService;
 use App\Services\SetupChecklistService;
+use App\Services\TenantBackupService;
 use App\Support\Importablage;
 use App\Support\SchoolYear;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
 
@@ -181,7 +184,237 @@ class ImportWegTest extends TenantTestCase
         $this->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Alle Daten sind eingelesen')
-            ->assertSee('Zur Kolloquiumsplanung →');
+            ->assertSee('Zum schriftlichen Abitur →');
+    }
+
+    public function test_ohne_q12_ist_der_schritt_nicht_fertig_laesst_sich_aber_ueberspringen(): void
+    {
+        $this->lehrkraefteEinlesen();
+        $this->stundenplanEinlesen();
+        $this->schuelerEinlesen([$this->datei(ImportLeitfadenService::SCHUELER)])->assertRedirect(route('dashboard'));
+        $this->assertStringContainsString('Als Nächstes: Schüler der Q12.', (string) session('success'));
+        $this->assertFalse(app(SetupChecklistService::class)->isComplete());
+
+        $this->get(route('dashboard'))->assertOk()
+            ->assertSee('2 von 3 erledigt')
+            ->assertSee('Q12 fehlt noch')
+            ->assertSee('Q12 einlesen')
+            ->assertSee('Q12 überspringen');
+
+        $this->post(route('setup.q12-ueberspringen'))->assertRedirect(route('dashboard'));
+        $this->assertStringContainsString('Alle Daten sind eingelesen', (string) session('success'));
+        $this->assertTrue(app(SetupChecklistService::class)->isComplete());
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('Daten einlesen');
+
+        // Später doch: Der Vermerk verdeckt die eingelesene Q12 nicht.
+        $this->schuelerEinlesen([$this->q12Datei()]);
+        $this->get(route('setup.index'))->assertOk()->assertSee('Q12: 2 Schüler')->assertDontSee('Q12 übersprungen');
+    }
+
+    public function test_eine_fertig_eingerichtete_schule_ohne_q12_faellt_nicht_in_die_einrichtung_zurueck(): void
+    {
+        $migration = require database_path('migrations/2026_12_30_000000_q12_vermerk_fuer_eingerichtete_schulen.php');
+
+        // Mitten in der Einrichtung: Stundenplan fehlt, die Q12 bleibt gefordert.
+        $this->lehrkraefteEinlesen();
+        $this->schuelerEinlesen([$this->datei(ImportLeitfadenService::SCHUELER)]);
+        $migration->up();
+        $this->stundenplanEinlesen();
+        $this->assertFalse(app(SetupChecklistService::class)->isComplete());
+
+        $migration->up();
+        $this->assertTrue(app(SetupChecklistService::class)->isComplete());
+    }
+
+    // --- Q13 und Q12 zusammen -------------------------------------------------
+
+    public function test_q13_und_q12_lassen_sich_zusammen_einlesen(): void
+    {
+        $this->lehrkraefteEinlesen();
+
+        // Q12 zuerst ausgewählt; die Stufe kommt aus den Kurscodes.
+        $vorschau = $this->post(route('import.preview'), $this->schuelerFormular([
+            $this->q12Datei(), $this->datei(ImportLeitfadenService::SCHUELER),
+        ]))->assertOk();
+        $dateien = $vorschau->viewData('dateien');
+        $this->assertSame(['13', '12'], array_column($dateien, 'grade'));
+        $this->assertSame(['schueler' => 2, 'kurse' => 5, 'pruefungen' => 10], $dateien[1]['zahlen']);
+
+        $this->post(route('import.process'), $this->importFormular($vorschau))->assertSessionHasNoErrors();
+        $this->assertStringContainsString('Q13 (2 Schüler), Q12 (2 Schüler)', (string) session('success'));
+
+        foreach (['12', '13'] as $stufe) {
+            $this->assertSame(2, Student::query()->where('grade', $stufe)->has('exams', '=', 5)->count(), "Q{$stufe}");
+        }
+        $this->assertSame([], $this->abgelegteDateien());
+    }
+
+    public function test_zwei_dateien_derselben_stufe_werden_abgelehnt(): void
+    {
+        $doppelt = fn (): array => $this->schuelerFormular([$this->q12Datei(), $this->q12Datei()]);
+
+        foreach (['import.preview', 'import.diff-preview'] as $route) {
+            $this->post(route($route), $doppelt())->assertRedirect(route('import.form'))->assertSessionHasErrors('error');
+        }
+        $this->assertSame([], $this->abgelegteDateien());
+
+        // Auch wenn die Stufe erst in der Vorschau verstellt wird.
+        $formular = $this->importFormular($this->post(route('import.preview'), $this->schuelerFormular([
+            $this->q12Datei(), $this->datei(ImportLeitfadenService::SCHUELER),
+        ])));
+        $formular['dateien'][1]['grade'] = '13';
+        $this->post(route('import.process'), $formular)->assertSessionHasErrors('error');
+        $this->assertSame(0, Student::query()->count());
+    }
+
+    /** Die Q13 steht schon im Speicher, wenn die Q12 scheitert — es darf nichts davon bleiben. */
+    public function test_scheitert_eine_datei_bleibt_der_alte_stand_beider_stufen(): void
+    {
+        $this->lehrkraefteEinlesen();
+        $this->schuelerEinlesen();
+        $vorher = Student::query()->orderBy('id')->pluck('id')->all();
+        $this->assertCount(4, $vorher);
+
+        $formular = $this->importFormular($this->post(route('import.preview'), $this->schuelerFormular([
+            $this->datei(ImportLeitfadenService::SCHUELER), $this->q12Datei(),
+        ])));
+        Student::creating(function (Student $schueler): void {
+            if ($schueler->grade === '12') {
+                throw new \RuntimeException('Platte voll');
+            }
+        });
+
+        try {
+            $this->post(route('import.process'), $formular)
+                ->assertRedirect(route('import.form'))
+                ->assertSessionHasErrors('error');
+        } finally {
+            Student::flushEventListeners();
+            Student::clearBootedModels();
+        }
+
+        $this->assertSame($vorher, Student::query()->orderBy('id')->pluck('id')->all());
+        $this->assertSame(4, Student::query()->has('exams', '=', 5)->count());
+    }
+
+    public function test_abgleich_vergleicht_jede_datei_mit_ihrer_stufe(): void
+    {
+        $this->lehrkraefteEinlesen();
+        $this->schuelerEinlesen([$this->datei(ImportLeitfadenService::SCHUELER)]);
+
+        $vorschau = $this->post(route('import.diff-preview'), $this->schuelerFormular([
+            $this->datei(ImportLeitfadenService::SCHUELER), $this->q12Datei(),
+        ]))->assertOk()->assertSee('Importieren (2 Änderungen)');
+        [$q13, $q12] = $vorschau->viewData('dateien');
+        $this->assertCount(0, $q13['diff']['new_students']);
+        $this->assertSame(10, $q13['diff']['unchanged_count']);
+        $this->assertCount(2, $q12['diff']['new_students']);
+
+        $this->post(route('import.process'), $this->importFormular($vorschau, leeren: false))->assertSessionHasNoErrors();
+        $this->assertSame(4, Student::query()->count());
+    }
+
+    public function test_abgleich_loescht_genau_die_angezeigten_weggefallenen_pruefungen(): void
+    {
+        $this->lehrkraefteEinlesen();
+        $this->schuelerEinlesen();
+        [$weg13, $weg12] = [$this->zweitePruefung('13'), $this->zweitePruefung('12')];
+        $kurs = $weg13->course;
+        $andere = StudentExam::query()->whereNotIn('id', [$weg13->id, $weg12->id])->orderBy('id')->pluck('id')->all();
+
+        // Planung an der wegfallenden Prüfung der Q13.
+        $weg13->forceFill(['second_corrector_id' => $weg13->examiner_id])->save();
+        DB::table('zusatzpruef_exam_scores')->insert([
+            'student_id' => $weg13->student_id, 'student_exam_id' => $weg13->id,
+            'exam_period_id' => $kurs->exam_period_id, 'score' => 7,
+        ]);
+        $slot = DB::table('time_slots')->insertGetId([
+            'exam_period_id' => $kurs->exam_period_id, 'date' => '2027-06-01', 'slot_number' => 99,
+            'prep_start_time' => '08:00', 'prep_end_time' => '08:30', 'exam_start_time' => '08:30', 'exam_end_time' => '09:00',
+        ]);
+        $zimmer = DB::table('rooms')->value('id');
+        DB::table('exam_assignments')->insert([
+            'student_exam_id' => $weg13->id, 'time_slot_id' => $slot, 'exam_week' => 1, 'status' => 'planned',
+            'exam_room_id' => $zimmer, 'prep_room_id' => $zimmer,
+        ]);
+        $raum = DB::table('written_exam_assignments')->insertGetId([
+            'written_exam_year_date_id' => $weg13->written_exam_year_date_id ?? 1, 'course_id' => $kurs->id,
+            'room_id' => $zimmer,
+        ]);
+        // Zwei Plätze im selben Raum: Nur der des Betroffenen wird frei.
+        $nachbar = Student::query()->where('grade', '13')->whereKeyNot($weg13->student_id)->value('id');
+        foreach ([$weg13->student_id, $nachbar] as $i => $id) {
+            DB::table('written_exam_seat_assignments')->insert(['written_exam_assignment_id' => $raum, 'student_id' => $id, 'seat_id' => $i + 1, 'sort_order' => $i]);
+        }
+
+        $vorschau = $this->abgleich([$this->ohnePruefung($weg13), $this->ohnePruefung($weg12, q12: true)])
+            ->assertOk()
+            ->assertSee('Importieren (2 Änderungen, davon 2 Prüfungen löschen)')
+            ->assertSee('Kolloquiumstermin am 01.06.2027, Sitzplatz in der schriftlichen Prüfung, eingetragene Punkte (7), zugeteilte Zweitkorrektur')
+            ->assertSee('Bei 1 davon gehen auch Planung oder Punkte verloren.');
+        [$q13, $q12] = $vorschau->viewData('dateien');
+        $this->assertSame([$weg13->id], array_column($q13['diff']['removed_exams'], 'id'));
+        $this->assertSame([$weg12->id], array_column($q12['diff']['removed_exams'], 'id'));
+
+        $this->post(route('import.process'), $this->importFormular($vorschau, leeren: false))->assertSessionHasNoErrors();
+
+        $this->assertStringContainsString('2 weggefallene gelöscht', (string) session('success'));
+        $this->assertSame($andere, StudentExam::query()->orderBy('id')->pluck('id')->all());
+        $this->assertSame(0, DB::table('zusatzpruef_exam_scores')->count());
+        $this->assertSame(0, DB::table('exam_assignments')->count());
+        $this->assertSame([$nachbar], DB::table('written_exam_seat_assignments')->pluck('student_id')->all());
+        $this->assertSame(4, Student::query()->count());
+        $this->assertCount(1, glob($this->sicherungen() . '/*_vor-import.sqlite.gz') ?: []);
+    }
+
+    public function test_abgleich_mit_inzwischen_geaenderten_daten_loescht_nichts_und_zeigt_neu(): void
+    {
+        $this->lehrkraefteEinlesen();
+        $this->schuelerEinlesen();
+        $weg = $this->zweitePruefung('13');
+        $vorschau = $this->abgleich([$this->ohnePruefung($weg)])->assertSee('nichts weiter');
+
+        // Jemand trägt inzwischen Punkte ein.
+        DB::table('zusatzpruef_exam_scores')->insert([
+            'student_id' => $weg->student_id, 'student_exam_id' => $weg->id,
+            'exam_period_id' => $weg->course->exam_period_id, 'score' => 3,
+        ]);
+
+        $neu = $this->post(route('import.process'), $this->importFormular($vorschau, leeren: false))
+            ->assertOk()
+            ->assertSee('Die Daten haben sich seit der Vorschau geändert.')
+            ->assertSee('eingetragene Punkte (3)');
+        $this->assertTrue($weg->newQuery()->whereKey($weg->id)->exists());
+        $this->assertSame(1, DB::table('zusatzpruef_exam_scores')->count());
+
+        // Der neue Vergleich lässt sich bestätigen.
+        $this->post(route('import.process'), $this->importFormular($neu, leeren: false))->assertSessionHasNoErrors();
+        $this->assertFalse($weg->newQuery()->whereKey($weg->id)->exists());
+        $this->assertSame([], $this->abgelegteDateien());
+    }
+
+    public function test_ohne_kennung_aus_der_vorschau_wird_keine_pruefung_geloescht(): void
+    {
+        $this->lehrkraefteEinlesen();
+        $this->schuelerEinlesen();
+        $weg = $this->zweitePruefung('13');
+
+        $formular = $this->importFormular($this->abgleich([$this->ohnePruefung($weg)]), leeren: false);
+        unset($formular['dateien'][0]['abgleich']);
+        $this->post(route('import.process'), $formular)->assertSessionHasNoErrors();
+
+        $this->assertTrue($weg->newQuery()->whereKey($weg->id)->exists());
+    }
+
+    public function test_abgleich_warnt_wenn_unter_einer_nummer_jemand_anderes_steht(): void
+    {
+        $this->lehrkraefteEinlesen();
+        $this->schuelerEinlesen();
+        Student::query()->where('grade', '13')->firstOrFail()->update(['firstname' => 'Ganz', 'lastname' => 'Anders']);
+
+        $this->abgleich([$this->datei(ImportLeitfadenService::SCHUELER)])
+            ->assertOk()
+            ->assertSee('Bei 1 Nummer steht jetzt eine andere Person als bisher.');
     }
 
     public function test_nach_der_einrichtung_bleibt_es_bei_den_listen(): void
@@ -265,13 +498,7 @@ class ImportWegTest extends TenantTestCase
         $this->schuelerEinlesen();
 
         [$schueler, $anderer] = Student::query()->derStufe('13')->has('exams', '=', 5)->orderBy('id')->take(2)->get()->all();
-        Student::create([
-            'exam_period_id' => $schueler->exam_period_id,
-            'grade' => '12',
-            'external_id' => $schueler->external_id,
-            'firstname' => 'Erika',
-            'lastname' => 'Muster',
-        ]);
+        $this->assertTrue(Student::query()->derStufe('12')->where('external_id', $schueler->external_id)->exists());
 
         $schriftlich = $schueler->exams()->where('exam_type', 'written')->orderBy('id')->pluck('course_id');
         $muendlich = $schueler->exams()->where('exam_type', 'oral')->orderBy('id')->pluck('course_id');
@@ -308,7 +535,6 @@ class ImportWegTest extends TenantTestCase
 
         $routen = [
             route('teachers.import') => [],
-            route('import.process') => ['delimiter' => ';', 'grade' => '13'],
             route('import.simple-process') => ['grade' => '12'],
         ];
 
@@ -316,6 +542,13 @@ class ImportWegTest extends TenantTestCase
             foreach (['temp/../geheim.csv', '../app/geheim.csv', 'geheim.csv', $fremd, $anderer, "temp/import_1_ab.csv\n"] as $pfad) {
                 $this->post($adresse, ['temp_path' => $pfad] + $felder)->assertSessionHasErrors('error');
             }
+        }
+
+        foreach (['temp/../geheim.csv', $fremd, $anderer] as $pfad) {
+            $this->post(route('import.process'), [
+                'delimiter' => ';',
+                'dateien' => [['temp_path' => $pfad, 'grade' => '13']],
+            ])->assertSessionHasErrors('error');
         }
 
         $this->post(route('absences.import.process'), [
@@ -368,10 +601,13 @@ class ImportWegTest extends TenantTestCase
         );
     }
 
-    /** @return array<string, mixed> */
-    private function schuelerFormular(): array
+    /**
+     * @param list<UploadedFile> $dateien
+     * @return array<string, mixed>
+     */
+    private function schuelerFormular(array $dateien = []): array
     {
-        return ['file' => $this->datei(ImportLeitfadenService::SCHUELER), 'delimiter' => ';', 'grade' => '13'];
+        return ['files' => $dateien ?: [$this->datei(ImportLeitfadenService::SCHUELER)], 'delimiter' => ';', 'grade' => '13'];
     }
 
     private function lehrkraefteEinlesen(): TestResponse
@@ -381,17 +617,78 @@ class ImportWegTest extends TenantTestCase
         return $this->post(route('teachers.import'), ['temp_path' => $vorschau->viewData('tempPath')])->assertSessionHasNoErrors();
     }
 
-    private function schuelerEinlesen(): TestResponse
+    /** Dieselben Prüflinge wie in der Vorlage, aber mit Kursen der Q12 (1d1 statt 2d1). */
+    private function q12Datei(): UploadedFile
     {
-        $vorschau = $this->post(route('import.preview'), $this->schuelerFormular())->assertOk();
+        $inhalt = (string) app(ImportLeitfadenService::class)->vorlage(ImportLeitfadenService::SCHUELER);
 
-        return $this->post(route('import.process'), [
-            'temp_path' => $vorschau->viewData('tempPath'),
+        return UploadedFile::fake()->createWithContent('q12.csv', (string) preg_replace('/;2(?=[A-Za-z])/', ';1', $inhalt));
+    }
+
+    /** @param list<UploadedFile> $dateien */
+    private function abgleich(array $dateien): TestResponse
+    {
+        return $this->post(route('import.diff-preview'), $this->schuelerFormular($dateien));
+    }
+
+    private function zweitePruefung(string $stufe): StudentExam
+    {
+        $schueler = Student::query()->where('grade', $stufe)->orderBy('external_id')->firstOrFail();
+
+        return $schueler->exams()->with(['course', 'student'])->orderBy('id')->skip(1)->firstOrFail();
+    }
+
+    /** Die Datei der Stufe, in der bei diesem Prüfling diese Prüfung fehlt. */
+    private function ohnePruefung(StudentExam $pruefung, bool $q12 = false): UploadedFile
+    {
+        $inhalt = (string) ($q12 ? $this->q12Datei() : $this->datei(ImportLeitfadenService::SCHUELER))->getContent();
+        $zeilen = explode("\n", $inhalt);
+        foreach ($zeilen as $i => $zeile) {
+            $felder = explode(';', $zeile);
+            if (trim($felder[0], "\" \r") !== (string) $pruefung->student->external_id) {
+                continue;
+            }
+            foreach ($felder as $j => $feld) {
+                if (trim($feld, "\" \r") === $pruefung->course->course_code) {
+                    $felder[$j] = $felder[$j + 1] = '';
+                }
+            }
+            $zeilen[$i] = implode(';', $felder);
+        }
+        $neu = implode("\n", $zeilen);
+        $this->assertNotSame($inhalt, $neu);
+
+        return UploadedFile::fake()->createWithContent('ohne.csv', $neu);
+    }
+
+    private function sicherungen(): string
+    {
+        return app(TenantBackupService::class)->sicherungsVerzeichnis();
+    }
+
+    /** @param list<UploadedFile> $dateien ohne Angabe Q13 und Q12 */
+    private function schuelerEinlesen(array $dateien = [], bool $leeren = true): TestResponse
+    {
+        $vorschau = $this->post(route('import.preview'), $this->schuelerFormular(
+            $dateien ?: [$this->datei(ImportLeitfadenService::SCHUELER), $this->q12Datei()]
+        ))->assertOk();
+
+        return $this->post(route('import.process'), $this->importFormular($vorschau, $leeren))->assertSessionHasNoErrors();
+    }
+
+    /** @return array<string, mixed> Was die Vorschau abschickt. */
+    private function importFormular(TestResponse $vorschau, bool $leeren = true): array
+    {
+        return [
             'delimiter' => ';',
-            'grade' => '13',
             'corrections' => '{}',
-            'clear_existing' => '1',
-        ])->assertSessionHasNoErrors();
+            'dateien' => array_map(
+                fn (array $datei): array => ['temp_path' => $datei['tempPath'], 'grade' => $datei['grade']]
+                    + ($leeren ? ['clear_existing' => '1'] : [])
+                    + (isset($datei['abgleich']) ? ['abgleich' => $datei['abgleich'], 'name' => $datei['name'], 'erkannt' => '1'] : []),
+                $vorschau->viewData('dateien')
+            ),
+        ];
     }
 
     /** @param array<string, mixed> $felder */

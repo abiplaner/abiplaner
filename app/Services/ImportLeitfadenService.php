@@ -218,13 +218,13 @@ class ImportLeitfadenService
             'dateiname' => 'vorlage-schueler-kurse.csv',
             'trennzeichen' => ';',
             'kopfzeile' => true,
-            'beschreibung' => 'Der Jahrgang mit seinen fünf Abiturprüfungen. Kurse und '
+            'beschreibung' => 'Q13 und Q12 mit ihren fünf Abiturprüfungen, je Stufe eine Datei. Kurse und '
                 . 'fehlende Lehrkräfte legt dieser Import selbst mit an.',
             'exportweg' => [
-                'In ASV die Berichtsbibliothek öffnen und im Bereich „Schüler" den Bericht „Abiturfächer Kurse" für die Jahrgangsstufe aufrufen.',
+                'In ASV die Berichtsbibliothek öffnen und im Bereich „Schüler" den Bericht „Abiturfächer Kurse" aufrufen — einmal für die Q13 und einmal für die Q12.',
                 'Die drei schriftlichen Fächer (S1 bis S3) und die beiden Kolloquien (K1, K2) '
                     . 'jeweils mit Kurs und Lehrkraft ausgeben.',
-                'Als CSV mit Semikolon speichern.',
+                'Beide als CSV mit Semikolon speichern und in der Maske zusammen auswählen.',
             ],
             'spalten' => [
                 ['feld' => 'Zeile 1: Name', 'bedeutung' => 'Je Prüfling steht der Name allein in einer eigenen Zeile — erste Spalte leer, zweite „Nachname, Rufname".'],

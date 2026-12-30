@@ -303,6 +303,8 @@ Route::middleware($middleware)->group(function () {
     // Einrichtung / Onboarding (Modul 6.2)
     Route::middleware(CheckRole::class . ':planner,admin')->group(function () {
         Route::get('/einrichtung', [\App\Http\Controllers\SetupController::class, 'index'])->name('setup.index');
+        Route::post('/einrichtung/q12-ueberspringen', [\App\Http\Controllers\SetupController::class, 'q12Ueberspringen'])
+            ->name('setup.q12-ueberspringen');
         Route::get('/einrichtung/importe', [\App\Http\Controllers\SetupController::class, 'importe'])->name('setup.imports');
         Route::get('/einrichtung/importe/{schluessel}/vorlage', [\App\Http\Controllers\SetupController::class, 'vorlage'])
             ->name('setup.imports.template');

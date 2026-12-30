@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ImportAbschlussService;
 use App\Services\ImportLeitfadenService;
 use App\Services\SetupChecklistService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,6 +33,18 @@ class SetupController extends Controller
             )),
             'progress' => $checklist->progress($items),
         ]);
+    }
+
+    /** Die Planung der Q13 geht auch ohne die Q12 weiter. */
+    public function q12Ueberspringen(SetupChecklistService $checklist, ImportAbschlussService $abschluss): RedirectResponse
+    {
+        $checklist->q12Ueberspringen();
+
+        return $abschluss->weiter(
+            true,
+            'dashboard',
+            'Die Q12 ist übersprungen. Sie können sie jederzeit über „Einrichtung → Schüler und Kurse“ einlesen.'
+        );
     }
 
     /**

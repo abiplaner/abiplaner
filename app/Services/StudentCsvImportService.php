@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\AbgleichVeraltet;
 use App\Models\Course;
+use App\Models\ExamAssignment;
 use App\Models\ExamPeriod;
 use App\Models\Student;
 use App\Models\StudentExam;
@@ -27,6 +29,7 @@ class StudentCsvImportService
         'students_updated'  => 0,
         'exams_created'     => 0,
         'exams_updated'     => 0,
+        'exams_deleted'     => 0,
         'teachers_created'  => 0,
         'teachers_found'    => 0,
         'subjects_created'  => 0,
@@ -35,6 +38,10 @@ class StudentCsvImportService
         'courses_found'     => 0,
         'errors'            => [],
     ];
+
+    /** @var array<int|string, int> Stufe → eingelesene Schüler, von importDateien() gefüllt */
+    private array $jeStufe = [];
+
     // =========================================================================
     // Oeffentliche API
     // =========================================================================
@@ -203,6 +210,189 @@ class StudentCsvImportService
     }
 
     /**
+     * Was eine Datei mitbringt, für den Kopf ihrer Vorschau.
+     *
+     * @param array{students?: array<int, array<string, mixed>>} $preview
+     * @return array{schueler: int, kurse: int, pruefungen: int}
+     */
+    public function zahlen(array $preview): array
+    {
+        $schueler = $pruefungen = 0;
+        $kurse = [];
+
+        foreach ($preview['students'] ?? [] as $eintrag) {
+            if (! $eintrag['will_be_imported']) {
+                continue;
+            }
+            $schueler++;
+            foreach (['s1', 's2', 's3', 'k1', 'k2'] as $pruefung) {
+                $kurs = (string) ($eintrag[$pruefung]['course'] ?? '');
+                if ($kurs !== '') {
+                    $kurse[$kurs] = true;
+                    $pruefungen++;
+                }
+            }
+        }
+
+        return ['schueler' => $schueler, 'kurse' => count($kurse), 'pruefungen' => $pruefungen];
+    }
+
+    /**
+     * Liest mehrere Dateien ein, je Jahrgangsstufe eine: alle oder keine.
+     *
+     * Geprüft werden alle Dateien, bevor die erste geschrieben wird, und
+     * geschrieben wird in einer Transaktion. Sonst stünde nach einem Fehler in
+     * der zweiten Datei die erste Stufe neu und die zweite alt in der
+     * Datenbank — oder, mit „alte löschen“, gar nicht mehr.
+     *
+     * Mit `abgleich` (Kennung aus der Änderungsvorschau) werden außerdem die
+     * dort aufgeführten weggefallenen Prüfungen gelöscht — nur wenn der
+     * Vergleich noch genau dasselbe ergibt wie in der Vorschau.
+     *
+     * @param list<array{pfad: string, grade: string, leeren: bool, abgleich?: string|null}> $dateien
+     * @param array<string, mixed> $corrections Lehrer-Korrekturen, gelten für alle Dateien
+     *
+     * @throws \InvalidArgumentException wenn die Dateien so nicht zusammenpassen
+     * @throws AbgleichVeraltet wenn sich seit der Vorschau etwas geändert hat
+     */
+    public function importDateien(array $dateien, string $delimiter, ExamPeriod $examPeriod, array $corrections, string $schoolId): void
+    {
+        $doppelt = $this->doppelteStufe(array_column($dateien, 'grade'));
+        if ($doppelt !== null) {
+            throw new \InvalidArgumentException($this->meldungDoppelteStufe($doppelt));
+        }
+
+        foreach ($dateien as $datei) {
+            $fremd = $this->kurseFremderStufe($datei['pfad'], $delimiter, $datei['grade']);
+            if ($fremd !== []) {
+                throw new \InvalidArgumentException($this->meldungFremdeStufe($datei['grade'], $fremd));
+            }
+        }
+
+        DB::transaction(function () use ($dateien, $delimiter, $examPeriod, $corrections, $schoolId): void {
+            // Erst alles vergleichen, dann schreiben.
+            $weggefallen = [];
+            foreach ($dateien as $i => $datei) {
+                if ($datei['leeren'] || ($datei['abgleich'] ?? null) === null) {
+                    continue;
+                }
+                $diff = $this->computeDiff($datei['pfad'], $delimiter, $examPeriod, $datei['grade'], $corrections);
+                if (! hash_equals($this->kennung($diff), $datei['abgleich'])) {
+                    throw new AbgleichVeraltet('Die Daten haben sich seit der Vorschau geändert.');
+                }
+                $weggefallen[$i] = array_column($diff['removed_exams'], 'id');
+            }
+
+            foreach ($dateien as $i => $datei) {
+                $vorher = $this->importStats['students_created'] + $this->importStats['students_updated'];
+
+                if ($datei['leeren']) {
+                    $this->clearExistingData($examPeriod, $datei['grade']);
+                }
+                $this->pruefungenLoeschen($weggefallen[$i] ?? []);
+                $this->processCSV($datei['pfad'], $delimiter, $examPeriod, $corrections, $datei['grade'], $schoolId);
+
+                $this->jeStufe[$datei['grade']] =
+                    $this->importStats['students_created'] + $this->importStats['students_updated'] - $vorher;
+            }
+        });
+    }
+
+    /**
+     * Kennung eines Vergleichs. Sie geht mit der Vorschau hinaus und kommt mit
+     * der Bestätigung zurück; gleiche Kennung heißt: Es passiert genau das,
+     * was angezeigt war — auch bei dem, was mit verloren geht.
+     *
+     * @param array<string, mixed> $diff Ergebnis von computeDiff()
+     */
+    public function kennung(array $diff): string
+    {
+        return hash('sha256', (string) json_encode($diff, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Löscht Prüfungen samt allem, was nur an ihnen hängt.
+     *
+     * @param list<int> $ids
+     */
+    private function pruefungenLoeschen(array $ids): void
+    {
+        foreach (StudentExam::query()->whereIn('id', $ids)->get() as $pruefung) {
+            foreach (DB::table('written_exam_assignments')->where('course_id', $pruefung->course_id)->pluck('id') as $raum) {
+                DB::table('written_exam_seat_assignments')
+                    ->where('written_exam_assignment_id', $raum)
+                    ->where('student_id', $pruefung->student_id)
+                    ->delete();
+            }
+
+            foreach (['exam_assignments', 'zusatzpruef_exam_scores', 'zusatzpruefungen'] as $tabelle) {
+                DB::table($tabelle)->where('student_exam_id', $pruefung->id)->delete();
+            }
+            $pruefung->delete();
+            $this->importStats['exams_deleted']++;
+        }
+    }
+
+    /**
+     * Was mit einer Prüfung verloren geht, in Worten für die Vorschau.
+     *
+     * @return list<string>
+     */
+    private function haengtAn(StudentExam $pruefung): array
+    {
+        $verlust = [];
+
+        foreach (ExamAssignment::query()->with('timeSlot')->where('student_exam_id', $pruefung->id)->orderBy('id')->get() as $termin) {
+            $tag = $termin->timeSlot?->date;
+            $verlust[] = ($termin->status === 'cancelled' ? 'abgesagter Kolloquiumstermin' : 'Kolloquiumstermin')
+                . ($tag ? ' am ' . \Illuminate\Support\Carbon::parse($tag)->format('d.m.Y') : '');
+        }
+        if (DB::table('written_exam_seat_assignments')
+            ->join('written_exam_assignments', 'written_exam_assignments.id', '=', 'written_exam_seat_assignments.written_exam_assignment_id')
+            ->where('written_exam_assignments.course_id', $pruefung->course_id)
+            ->where('written_exam_seat_assignments.student_id', $pruefung->student_id)
+            ->exists()) {
+            $verlust[] = 'Sitzplatz in der schriftlichen Prüfung';
+        }
+        $punkte = DB::table('zusatzpruef_exam_scores')->where('student_exam_id', $pruefung->id)->first(['score', 'practical_grade']);
+        if ($punkte !== null && ($punkte->score !== null || $punkte->practical_grade !== null)) {
+            $verlust[] = 'eingetragene Punkte' . ($punkte->score !== null ? " ({$punkte->score})" : '');
+        }
+        if (DB::table('zusatzpruefungen')->where('student_exam_id', $pruefung->id)->exists()) {
+            $verlust[] = 'Zusatzprüfung mit ihrer Planung';
+        }
+        if ($pruefung->assessor_id !== null) {
+            $verlust[] = 'zugeteilter Beisitz';
+        }
+        if ($pruefung->second_corrector_id !== null) {
+            $verlust[] = 'zugeteilte Zweitkorrektur';
+        }
+
+        return $verlust;
+    }
+
+    /**
+     * Die erste Stufe, die mehr als einmal vorkommt.
+     *
+     * @param array<int, string> $stufen
+     */
+    public function doppelteStufe(array $stufen): ?string
+    {
+        foreach (array_count_values($stufen) as $stufe => $anzahl) {
+            if ($anzahl > 1) {
+                return (string) $stufe;
+            }
+        }
+
+        return null;
+    }
+
+    public function meldungDoppelteStufe(string $grade): string
+    {
+        return "Zwei Dateien gehören zur Q{$grade}. Bitte wählen Sie je Jahrgangsstufe nur eine Datei.";
+    }
+
+    /**
      * Kurscodes der Datei, die nicht zur gewählten Jahrgangsstufe gehören.
      *
      * Kurse der Q12 beginnen mit "1", Kurse der Q13 mit "2". Kurse mit "3"
@@ -264,7 +454,7 @@ class StudentCsvImportService
      *   removed_students  – Schüler in DB, aber nicht in CSV
      *   new_exams         – Prüfungen in CSV, aber nicht in DB (Schüler+Kurscode)
      *   updated_exams     – Prüfungen in DB mit geändertem Lehrer
-     *   removed_exams     – Prüfungen in DB, aber nicht in CSV
+     *   removed_exams     – Prüfungen in DB, aber nicht in CSV, je mit `id` und `verlust`
      *   unchanged_count   – Anzahl unveränderter Datensätze
      *
      * @return array<string, mixed>
@@ -346,10 +536,15 @@ class StudentCsvImportService
             // DB-Kurscodes für diesen Schüler (course_code → [examiner_shortcode, exam_type])
             $dbExams = [];
             foreach ($dbStudent->exams as $se) {
+                // Prüfungsfächer externer Bewerber stehen nie in dieser Datei.
+                if ($se->course === null || $se->external_exam_subject_id !== null) {
+                    continue;
+                }
                 $dbExams[$se->course->course_code] = [
                     // @phpstan-ignore-next-line nullsafe.neverNull
                     'examiner'  => $se->examiner?->shortcode ?? 'EXTERN',
                     'exam_type' => $se->exam_type,
+                    'pruefung'  => $se,
                 ];
             }
 
@@ -386,6 +581,8 @@ class StudentCsvImportService
             foreach (array_keys($dbExams) as $dbCourseCode) {
                 if (!in_array($dbCourseCode, $csvCourseCodes, true)) {
                     $diff['removed_exams'][] = [
+                        'id'                  => (int) $dbExams[$dbCourseCode]['pruefung']->id,
+                        'verlust'             => $this->haengtAn($dbExams[$dbCourseCode]['pruefung']),
                         'student_external_id' => $extId,
                         'student_name'        => $dbStudent->full_name,
                         'course_code'         => $dbCourseCode,
@@ -764,11 +961,22 @@ class StudentCsvImportService
     {
         $s   = $this->importStats;
         $msg = "Import erfolgreich abgeschlossen!\n\n";
+        if ($this->jeStufe !== []) {
+            $msg .= 'Eingelesen: ' . implode(', ', array_map(
+                fn (int|string $stufe, int $anzahl): string => "Q{$stufe} ({$anzahl} Schüler)",
+                array_keys($this->jeStufe),
+                $this->jeStufe
+            )) . "\n";
+        }
         $msg .= "Schüler: {$s['students_created']} neu erstellt";
         if ($s['students_updated'] > 0) {
             $msg .= ", {$s['students_updated']} aktualisiert";
         }
-        $msg .= "\nPrüfungen: {$s['exams_created']} erstellt (S1, S2, S3, K1, K2)\n";
+        $msg .= "\nPrüfungen: {$s['exams_created']} erstellt (S1, S2, S3, K1, K2)";
+        if ($s['exams_deleted'] > 0) {
+            $msg .= ", {$s['exams_deleted']} weggefallene gelöscht";
+        }
+        $msg .= "\n";
 
         if ($s['courses_created'] > 0) {
             $msg .= "Kurse: {$s['courses_created']} neu angelegt";

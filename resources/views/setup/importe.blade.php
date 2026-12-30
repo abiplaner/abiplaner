@@ -15,7 +15,7 @@
         <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
-                <h3 class="text-lg font-semibold text-gray-900">Drei Dateien bis zur Planungsreife</h3>
+                <h3 class="text-lg font-semibold text-gray-900">Drei Importe bis zur Planungsreife</h3>
                 <p class="text-sm text-gray-600 mt-1">
                     Zu jedem Import steht hier, aus welchem Programm die Datei kommt, welche Spalten sie
                     braucht und wie eine Zeile aussieht, die durchgeht. Die Vorlagen enthalten erfundene
@@ -24,7 +24,7 @@
                 </p>
                 <p class="text-sm text-gray-600 mt-2">
                     Die Reihenfolge ist ein Vorschlag. Nur eines lohnt sich einzuhalten: erst die Lehrkräfte,
-                    dann alles andere — die beiden anderen Dateien verweisen über das Kürzel auf sie.
+                    dann alles andere — die übrigen Dateien verweisen über das Kürzel auf sie.
                 </p>
                 <p class="text-sm text-gray-600 mt-2">
                     Zum Ausprobieren gibt es eine erfundene Schule:

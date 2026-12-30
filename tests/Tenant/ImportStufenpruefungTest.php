@@ -113,10 +113,8 @@ class ImportStufenpruefungTest extends TenantTestCase
         $this->dateien[] = storage_path('app/' . $name);
 
         $antwort = $this->actingAs($this->planner)->post(route('import.process'), [
-            'temp_path' => $name,
             'delimiter' => ';',
-            'grade' => '12',
-            'clear_existing' => '1',
+            'dateien' => [['temp_path' => $name, 'grade' => '12', 'clear_existing' => '1']],
         ]);
 
         $antwort->assertRedirect(route('import.form'));

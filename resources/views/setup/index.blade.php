@@ -22,7 +22,7 @@
                             @if ($progress['offen'] === 0)
                                 ✅ Alle Dateien eingelesen — es kann geplant werden.
                             @else
-                                Drei Dateien einlesen — {{ $progress['erledigt'] }} von {{ $progress['gesamt'] }} erledigt
+                                Daten einlesen — {{ $progress['erledigt'] }} von {{ $progress['gesamt'] }} erledigt
                             @endif
                         </h3>
                         <a href="{{ route('setup.imports') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">

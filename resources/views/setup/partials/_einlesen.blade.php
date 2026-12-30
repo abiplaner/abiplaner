@@ -38,8 +38,15 @@
             <a href="{{ route($item['route']) }}"
                class="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-semibold
                    {{ $erledigt ? 'border border-gray-300 text-gray-700 hover:bg-gray-50' : 'bg-indigo-600 text-white hover:bg-indigo-700' }}">
-                {{ $erledigt ? 'Neu einlesen' : 'Einlesen' }}
+                {{ $item['knopf'] ?? ($erledigt ? 'Neu einlesen' : 'Einlesen') }}
             </a>
+        @endif
+        @if (isset($item['ueberspringen']))
+            <form action="{{ route($item['ueberspringen']) }}" method="POST">
+                @csrf
+                <button type="submit" title="Die Planung der Q13 geht auch ohne die Q12. Sie können sie später jederzeit einlesen."
+                        class="text-xs font-medium text-gray-600 hover:text-gray-900 underline">Q12 überspringen</button>
+            </form>
         @endif
     </div>
 </li>
