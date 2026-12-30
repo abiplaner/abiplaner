@@ -84,7 +84,7 @@
                                     placeholder="z.B. vor_planung, nach_import" maxlength="100" />
                                 <p class="mt-1 text-xs text-gray-500">Wird im Dateinamen verwendet</p>
                             </div>
-                            <x-primary-button>
+                            <x-primary-button data-busy="Wird gesichert …">
                                 💾 Backup erstellen
                             </x-primary-button>
                         </form>
@@ -219,6 +219,7 @@
                                                             @csrf
                                                             <input type="hidden" name="filename" value="{{ $backup['filename'] }}">
                                                             <button type="submit" 
+                                                                    data-busy="Wird wiederhergestellt …"
                                                                     class="text-green-600 hover:text-green-900" 
                                                                     title="{{ $backup['outdated'] ? 'Veraltet - Migration nach Restore empfohlen' : 'Wiederherstellen' }}">
                                                                 🔄
