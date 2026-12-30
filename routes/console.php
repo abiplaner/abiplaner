@@ -11,13 +11,17 @@ Artisan::command('inspire', function () {
 // Tägliche Sicherung der Datenbank, 02:00 Uhr (Docker-Betrieb; die
 // Desktop-App sichert beim Start, siehe abiplaner:vorbereiten).
 // Behält die letzten 14 automatischen Sicherungen.
-Schedule::command('abiplaner:sichern --art=auto --keep=14')
+$sicherung = Schedule::command('abiplaner:sichern --art=auto --keep=14')
     ->dailyAt('02:00')
-    ->runInBackground()
     ->withoutOverlapping()
     ->onFailure(function () {
         \Illuminate\Support\Facades\Log::error('Geplante Sicherung (abiplaner:sichern) fehlgeschlagen');
     });
+// Unter Windows ginge das über „start /b“, was in einem Dienst ohne Konsole
+// nicht verlässlich ist.
+if (PHP_OS_FAMILY !== 'Windows') {
+    $sicherung->runInBackground();
+}
 
 // Liegengebliebene Eskalationsmails nachholen (Modul 6.4).
 //

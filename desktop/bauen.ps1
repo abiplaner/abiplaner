@@ -4,6 +4,9 @@
 #   powershell -ExecutionPolicy Bypass -File desktop\bauen.ps1
 #   powershell -ExecutionPolicy Bypass -File desktop\bauen.ps1 -NurApp
 #
+# Danach entsteht aus denselben Bestandteilen der Abiplaner-Server
+# (desktop\server\Abiplaner-Server-Setup.exe): ein Windows-Dienst fuer die Schule.
+#
 # Voraussetzungen auf dem BAU-Rechner (nicht bei den Benutzern):
 #   - Git                 https://git-scm.com
 #   - Node.js (LTS)       https://nodejs.org
@@ -286,3 +289,30 @@ try {
 
 Get-ChildItem (Join-Path $Desktop 'src-tauri\target\release\bundle\nsis') -Filter '*-setup.exe*' |
     ForEach-Object { Write-Host "`nErgebnis: $($_.FullName)  ($('{0:N0} MB' -f ($_.Length / 1MB)))" -ForegroundColor Green }
+
+# ---------------------------------------------------------------------------
+Schritt 'Abiplaner-Server bauen (Windows-Dienst)'
+$Server = Join-Path $Desktop 'server'
+$Version = (Get-Content (Join-Path $Desktop 'src-tauri\tauri.conf.json') -Raw | ConvertFrom-Json).version
+# Tauri hat NSIS schon geladen; sonst ein installiertes NSIS nehmen.
+$MakeNsis = @(
+    (Join-Path $env:LOCALAPPDATA 'tauri\NSIS\makensis.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe')
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $MakeNsis) { throw 'makensis.exe nicht gefunden' }
+
+Push-Location $Server
+try {
+    # Die Visual-C++-Laufzeit fest einbinden: Das Programm liegt nicht neben
+    # den DLLs der PHP-Laufzeit.
+    $env:RUSTFLAGS = '-C target-feature=+crt-static'
+    Laufe 'cargo' @('test', '--locked')
+    Laufe 'cargo' @('build', '--release', '--locked')
+    Laufe $MakeNsis @('/V2', '/WX', "/DVERSION=$Version", "/DBUILD=$Build",
+        '/DEXE=target\release\abiplaner-server.exe', 'installer.nsi')
+} finally {
+    Remove-Item Env:\RUSTFLAGS -ErrorAction SilentlyContinue
+    Pop-Location
+}
+$Setup = Get-Item (Join-Path $Server 'Abiplaner-Server-Setup.exe')
+Write-Host "`nErgebnis: $($Setup.FullName)  ($('{0:N0} MB' -f ($Setup.Length / 1MB)))" -ForegroundColor Green

@@ -1,0 +1,57 @@
+# Webserver des Windows-Dienstes „Abiplaner-Server“ (desktop/server/src/dienst.rs
+# setzt die Werte). Gegenstück für Docker: docker/schule/Caddyfile.
+# Ports, Namen und HTTPS schreibt `artisan abiplaner:https` bei jedem Start.
+{
+	frankenphp {
+		php_ini upload_max_filesize 25M
+		php_ini post_max_size 26M
+		php_ini memory_limit 512M
+	}
+	admin off
+	skip_install_trust
+	import "{$ABIPLANER_HTTPS_ORDNER}/global.caddy"
+}
+
+(abiplaner) {
+	root * "{$ABIPLANER_APP}/public"
+	encode zstd gzip
+
+	request_body {
+		max_size 26MB
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+		-Server
+		-X-Powered-By
+	}
+
+	@versteckt {
+		path */.*
+		not path /.well-known/*
+	}
+	respond @versteckt 404
+
+	php_server {
+		env APP_ENV "{$APP_ENV}"
+		env APP_DEBUG "{$APP_DEBUG}"
+		env APP_KEY "{$APP_KEY}"
+		env APP_URL "{$APP_URL}"
+		env SESSION_SECURE_COOKIE "{$SESSION_SECURE_COOKIE}"
+		env ABIPLANER_DATENBANK "{$ABIPLANER_DATENBANK}"
+		env ABIPLANER_PROXYS "{$ABIPLANER_PROXYS}"
+		env ABIPLANER_WINDOWS_DIENST "{$ABIPLANER_WINDOWS_DIENST}"
+		env LARAVEL_STORAGE_PATH "{$LARAVEL_STORAGE_PATH}"
+		env LOG_CHANNEL "{$LOG_CHANNEL}"
+		env LOG_LEVEL "{$LOG_LEVEL}"
+		env SESSION_DRIVER "{$SESSION_DRIVER}"
+		env CACHE_STORE "{$CACHE_STORE}"
+		env QUEUE_CONNECTION "{$QUEUE_CONNECTION}"
+		env MAIL_MAILER "{$MAIL_MAILER}"
+	}
+}
+
+import "{$ABIPLANER_HTTPS_ORDNER}/seiten.caddy"
