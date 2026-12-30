@@ -88,7 +88,9 @@
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">E-Mail</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rolle</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                @unless (\App\Http\Middleware\DesktopZugang::aktiv())
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Letzter Login</th>
+                                @endunless
                                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Aktionen</th>
                             </tr>
                         </thead>
@@ -116,15 +118,17 @@
                                             </span>
                                         @endif
                                     </td>
+                                    @unless (\App\Http\Middleware\DesktopZugang::aktiv())
                                     <td class="px-6 py-4 text-sm text-gray-500">
                                         {{ $user->last_login_at ? $user->last_login_at->format('d.m.Y H:i') : 'Nie' }}
                                     </td>
+                                    @endunless
                                     <td class="px-6 py-4 text-right text-sm font-medium">
                                         @can('update', $user)
                                             <a href="{{ route('admin.users.edit', $user) }}" 
                                                 class="text-indigo-600 hover:text-indigo-900 mr-3">Bearbeiten</a>
                                         @endcan
-                                        @can('delete', $user)
+                                        @if ($user->id !== auth()->id() && auth()->user()->can('delete', $user))
                                             <form action="{{ route('admin.users.destroy', $user) }}" method="POST" class="inline">
                                                 @csrf
                                                 @method('DELETE')
@@ -134,7 +138,7 @@
                                                     Löschen
                                                 </button>
                                             </form>
-                                        @endcan
+                                        @endif
                                     </td>
                                 </tr>
                             @empty

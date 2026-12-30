@@ -68,6 +68,15 @@ class User extends Authenticatable
         'is_active',
     ];
 
+    /**
+     * Zeitpunkt für „Letzter Login“ in der Benutzerverwaltung. Erst aufrufen,
+     * wenn die Anmeldung vollständig ist, also nach dem zweiten Faktor.
+     */
+    public function anmeldungVermerken(): void
+    {
+        static::query()->whereKey($this->getKey())->toBase()->update(['last_login_at' => now()]);
+    }
+
     protected $hidden = [
         'password',
         'remember_token',

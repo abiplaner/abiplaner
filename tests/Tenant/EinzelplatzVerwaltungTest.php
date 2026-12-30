@@ -219,6 +219,65 @@ class EinzelplatzVerwaltungTest extends TenantTestCase
         $this->actingAs($this->planer)->get(route('admin.users.index'))->assertForbidden();
     }
 
+    public function test_der_schuladmin_legt_einen_planer_an(): void
+    {
+        $this->actingAs($this->admin)->get(route('admin.users.index'))
+            ->assertOk()->assertSee('Benutzer hinzufügen')->assertSee(route('admin.users.create'), false);
+        $this->get(route('admin.users.create'))->assertOk()->assertSee('Benutzer erstellen');
+
+        $neu = [
+            'name' => 'Petra Planerin',
+            'email' => 'petra@example.test',
+            'password' => 'Planer-Passwort-2026',
+            'password_confirmation' => 'anders',
+            'role' => 'planner',
+            'is_active' => 1,
+        ];
+        $this->post(route('admin.users.store'), $neu)->assertSessionHasErrors('password');
+        $this->post(route('admin.users.store'), ['password_confirmation' => $neu['password']] + $neu)
+            ->assertSessionHasNoErrors()->assertRedirect(route('admin.users.index'));
+
+        $petra = User::query()->where('email', 'petra@example.test')->sole();
+        $this->assertSame('planner', $petra->role);
+        $this->assertTrue($petra->is_active);
+        $this->assertSame($this->school->school_number, $petra->school_id);
+        $this->assertTrue(Hash::check($neu['password'], $petra->password));
+        // Eine Detailseite gibt es nicht (früher Fehler 500).
+        $this->get('/admin/users/' . $petra->id)->assertMethodNotAllowed();
+    }
+
+    public function test_die_liste_zeigt_die_letzte_anmeldung_und_loescht_nicht_das_eigene_konto(): void
+    {
+        $this->planer->forceFill(['password' => Hash::make('Planer-Passwort-2026')])->save();
+        $this->post(route('login'), ['email' => $this->planer->email, 'password' => 'falsch']);
+        $this->assertNull($this->planer->fresh()?->last_login_at);
+        $this->post(route('login'), ['email' => $this->planer->email, 'password' => 'Planer-Passwort-2026']);
+        $this->assertAuthenticatedAs($this->planer);
+
+        $this->actingAs($this->admin)->get(route('admin.users.index'))->assertOk()
+            ->assertSee('27.11.2026 10:00')
+            ->assertSee('action="' . route('admin.users.destroy', $this->planer) . '"', false)
+            ->assertDontSee('action="' . route('admin.users.destroy', $this->admin) . '"', false);
+        // Am Einzelplatz meldet sich niemand an.
+        $this->alsDesktop()->get(route('admin.users.index'))->assertOk()->assertDontSee('Letzter Login');
+    }
+
+    public function test_angemeldet_bleiben_zaehlt_als_anmeldung(): void
+    {
+        $this->planer->forceFill(['remember_token' => 'merk-token', 'updated_at' => '2026-01-01 00:00:00'])->saveQuietly();
+        $this->planer->anmeldungVermerken();
+        $this->assertSame('2026-01-01', $this->planer->fresh()?->updated_at?->format('Y-m-d'));
+        User::query()->update(['last_login_at' => null]);
+
+        $guard = \Illuminate\Support\Facades\Auth::guard('web');
+        $this->assertInstanceOf(\Illuminate\Auth\SessionGuard::class, $guard);
+
+        $this->withCookie($guard->getRecallerName(), $this->planer->id . '|merk-token|' . $guard->hashPasswordForCookie($this->planer->password))
+            ->get(route('dashboard'))->assertOk();
+
+        $this->assertSame('2026-11-27 10:00', $this->planer->fresh()?->last_login_at?->format('Y-m-d H:i'));
+    }
+
     public function test_der_letzte_schuladmin_bleibt(): void
     {
         $this->actingAs($this->admin)->put(route('admin.users.update', $this->admin), [

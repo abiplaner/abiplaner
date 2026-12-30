@@ -80,15 +80,6 @@ class UserController extends Controller
         return redirect()->route('admin.users.index')->with('success', 'Benutzer erfolgreich erstellt.');
     }
     
-    public function show(User $user)
-    {
-        $this->authorize('view', $user);
-        
-        $user->load('school');
-        
-        return view('users.show', compact('user'));
-    }
-    
     public function edit(User $user)
     {
         $this->authorize('update', $user);

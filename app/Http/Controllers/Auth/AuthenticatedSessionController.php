@@ -62,6 +62,7 @@ class AuthenticatedSessionController extends Controller
         }
 
         $request->session()->regenerate();
+        $user->anmeldungVermerken();
 
         $default = route('dashboard', absolute: false);
 

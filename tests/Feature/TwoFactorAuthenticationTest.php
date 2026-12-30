@@ -61,6 +61,7 @@ class TwoFactorAuthenticationTest extends TestCase
 
         // Nicht voll eingeloggt – nur Zwischenzustand.
         $this->assertGuest();
+        $this->assertNull($user->fresh()?->last_login_at);
         $response->assertRedirect(route('two-factor.challenge'));
         $this->assertEquals($user->id, session('login.id'));
     }
@@ -88,6 +89,7 @@ class TwoFactorAuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($user->fresh()?->last_login_at);
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 

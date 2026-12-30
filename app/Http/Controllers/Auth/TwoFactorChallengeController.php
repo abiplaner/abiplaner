@@ -76,6 +76,7 @@ class TwoFactorChallengeController extends Controller
         // Vollständiger Login.
         $remember = (bool) $request->session()->pull('login.remember', false);
         Auth::login($user, $remember);
+        $user->anmeldungVermerken();
 
         $request->session()->forget('login.id');
         $request->session()->regenerate();

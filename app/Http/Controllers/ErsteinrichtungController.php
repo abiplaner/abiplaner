@@ -136,6 +136,7 @@ class ErsteinrichtungController extends Controller
 
         Einrichtungscode::verwerfen();
         Auth::login($nutzer);
+        $nutzer->anmeldungVermerken();
         $request->session()->regenerate();
 
         ActivityLogger::log('school_created', 'School', $schule->getKey(),
