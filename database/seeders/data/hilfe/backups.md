@@ -23,18 +23,31 @@ Sie wird in den Dateinamen übernommen — nutzen Sie sie, etwa „vor
 Schuljahreswechsel" oder „vor Neuimport Stundenplan".
 
 Jede Sicherung besteht aus der komprimierten Datenbank und einer Beschreibungs-
-datei mit Schema-Version, letzter Migration, Tabellenzahl und Prüfsumme. Die
-Liste zeigt Dateiname, Größe, Version, Status und Zeitpunkt.
+datei mit Programmversion, Tabellenzahl und Prüfsumme. Die Liste zeigt
+Beschreibung, Dateiname, Größe, Version, Status und den Stand der Daten.
 
 ## Wiederherstellen
 
 > **Das Wiederherstellen überschreibt die gesamte Datenbank Ihrer Schule.** Alles,
-> was seit der Sicherung entstanden ist, ist danach fort. Legen Sie vorher eine
-> aktuelle Sicherung an — auch dann, wenn Sie sicher sind.
+> was seit der Sicherung entstanden ist, ist danach fort. Den Stand unmittelbar
+> davor sichert Abiplaner von selbst („Vor einer Wiederherstellung“).
 
-Vor dem Wiederherstellen prüft die Anwendung, ob die Sicherung zum heutigen
-Datenbankschema passt. Ist sie älter, warnt sie zusätzlich und empfiehlt danach
-eine Migration.
+1. Oben auf der Seite **Sicherung wiederherstellen …** anklicken.
+2. Eine Sicherung aus der Liste wählen. Sie zeigt alles, was im
+   Sicherungsordner liegt, mit Beschreibung, Datum, Größe und Programmversion.
+3. **Jetzt wiederherstellen** anklicken und die Rückmeldung abwarten.
+
+Liegt die Sicherung woanders, etwa auf einem USB-Stick: im selben Fenster unter
+**Andere Datei** auswählen und **Datei prüfen** anklicken. Abiplaner legt sie in
+den Sicherungsordner und wählt sie aus; ersetzt ist damit noch nichts. Ist die
+Datei zu groß zum Hochladen, kopieren Sie sie direkt in den Sicherungsordner.
+
+Eine Sicherung aus einer älteren Programmversion passt Abiplaner automatisch an.
+Stammt sie aus einer neueren, aktualisieren Sie zuerst das Programm.
+
+Auf dem Schulserver gelten danach die Benutzerkonten aus der Sicherung. Alle
+müssen sich neu anmelden; Sie selbst bleiben angemeldet, wenn Ihr Konto dort
+schon als Schuladmin bestand.
 
 ## Wann sich eine Sicherung lohnt
 

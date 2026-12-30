@@ -43,6 +43,18 @@ class TenantBackupService
         return $filename;
     }
 
+    /** Größer wird eine entpackte Abiplaner-Datenbank nie; schützt vor vollgeschriebener Platte. */
+    private const HOECHSTENS_ENTPACKT = 2 * 1024 ** 3;
+
+    /** Verständliche Namen der Sicherungen, die Abiplaner selbst anlegt. */
+    private const VON_SELBST = [
+        'auto' => 'Tägliche automatische Sicherung',
+        'vor-update' => 'Vor einem Programm-Update',
+        'vor-wiederherstellung' => 'Vor einer Wiederherstellung',
+        'vor-zuruecksetzen' => 'Vor dem Zurücksetzen',
+        YearChangeWizardService::BACKUP_DESCRIPTION => 'Vor dem Schuljahreswechsel',
+    ];
+
     /** Pfad der Datenbankdatei. */
     public function datenbankDatei(): string
     {
@@ -152,12 +164,19 @@ class TenantBackupService
                 $outdated = $imBackup < $aktuell;
             }
 
+            $beschreibung = trim((string) ($metadata['description'] ?? ''));
+
             $backups[] = [
                 'filename' => $file,
+                'bezeichnung' => self::VON_SELBST[$beschreibung] ?? ($beschreibung !== '' ? $beschreibung : 'Ohne Beschreibung'),
+                // Ohne Datum im Dateinamen ist unbekannt, von wann die Daten sind.
+                'stand_unbekannt' => isset($metadata['eingelesen_am']) && ! isset($metadata['created_at']),
+                'stand' => $this->stand($file, is_array($metadata) ? $metadata : [], $pfad),
+                'programmversion' => is_string($metadata['app_version'] ?? null) ? $metadata['app_version'] : null,
                 'path' => 'sicherungen/' . $file,
                 'size' => filesize($pfad),
                 'size_human' => $this->formatBytes((int) filesize($pfad)),
-                'created_at' => Carbon::createFromTimestamp((int) filemtime($pfad)),
+                'created_at' => Carbon::createFromTimestamp((int) filemtime($pfad), config('app.timezone')),
                 'metadata' => $metadata,
                 'compatible' => $compatible,
                 'outdated' => $outdated,
@@ -167,6 +186,137 @@ class TenantBackupService
         usort($backups, fn ($a, $b) => $b['created_at'] <=> $a['created_at']);
 
         return $backups;
+    }
+
+    /**
+     * Von wann ist der gesicherte Stand? Das Dateidatum taugt dafür nicht: Es
+     * ändert sich beim Kopieren und beim Übernehmen einer fremden Datei.
+     *
+     * @param array<string, mixed> $metadata
+     */
+    private function stand(string $dateiname, array $metadata, string $pfad): Carbon
+    {
+        try {
+            if (is_string($metadata['created_at'] ?? null)) {
+                return Carbon::parse($metadata['created_at'])->timezone(config('app.timezone'));
+            }
+        } catch (\Throwable) {
+            // weiter mit dem Dateinamen
+        }
+
+        return self::zeitAusDateiname($dateiname) ?? Carbon::createFromTimestamp((int) filemtime($pfad), config('app.timezone'));
+    }
+
+    private static function zeitAusDateiname(string $dateiname): ?Carbon
+    {
+        if (preg_match('/^backup_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})/', $dateiname, $treffer) !== 1) {
+            return null;
+        }
+        $zeit = Carbon::createFromFormat('Y-m-d_H-i-s', $treffer[1], config('app.timezone'));
+
+        return $zeit instanceof Carbon ? $zeit : null;
+    }
+
+    /**
+     * Eine Sicherung von anderswo (USB-Stick, anderer Rechner) prüfen und in
+     * den Sicherungsordner legen. An der laufenden Datenbank ändert das nichts;
+     * wiederhergestellt wird danach wie jede andere Sicherung.
+     *
+     * @return string Dateiname im Sicherungsordner
+     *
+     * @throws \RuntimeException mit einer Meldung für den Benutzer
+     */
+    public function einlesen(string $quelle, string $originalname): string
+    {
+        $anfang = (string) file_get_contents($quelle, false, null, 0, 16);
+        $gepackt = str_starts_with($anfang, "\x1f\x8b");
+        if (! $gepackt && $anfang !== "SQLite format 3\0") {
+            throw new \RuntimeException('Das ist keine Sicherung von Abiplaner. Sicherungen heißen „backup_….sqlite.gz“.');
+        }
+
+        // Liegt sie schon im Ordner? Dann nicht doppelt ablegen.
+        $pruefsumme = hash_file('sha256', $quelle);
+        foreach ($this->listBackups() as $vorhanden) {
+            if (in_array($pruefsumme, [$vorhanden['metadata']['checksum'] ?? null, $vorhanden['metadata']['quelle_checksum'] ?? null], true)) {
+                return $vorhanden['filename'];
+            }
+        }
+
+        $ordner = $this->sicherungsVerzeichnis();
+        if (! is_dir($ordner) && ! mkdir($ordner, 0775, true) && ! is_dir($ordner)) {
+            throw new \RuntimeException("Sicherungsordner {$ordner} lässt sich nicht anlegen.");
+        }
+        $kennung = now()->format('Y-m-d_H-i-s') . '_eingelesen-' . bin2hex(random_bytes(3));
+        $roh = $ordner . DIRECTORY_SEPARATOR . '.' . $kennung . '.sqlite';
+        $ziel = $ordner . DIRECTORY_SEPARATOR . 'backup_' . $kennung . '.sqlite.gz';
+
+        try {
+            $gepackt ? $this->entpacken($quelle, $roh) : copy($quelle, $roh);
+            $inhalt = $this->datenbankPruefen($roh);
+
+            if (count($inhalt['migrations']) > count($this->getMigrationsList())) {
+                throw new \RuntimeException('Die Sicherung stammt aus einer neueren Programmversion. Bitte aktualisieren Sie zuerst Abiplaner.');
+            }
+
+            $gepackt ? copy($quelle, $ziel) : $this->packen($roh, $ziel);
+            $stand = self::zeitAusDateiname($originalname);
+            file_put_contents($ziel . '.meta.json', json_encode([
+                'backup_version' => '2.0',
+                'created_at' => $stand?->toIso8601String(),
+                'eingelesen_am' => now()->toIso8601String(),
+                'quelle_checksum' => $pruefsumme,
+                'school_number' => $inhalt['school_number'],
+                'school_name' => $inhalt['school_name'],
+                'description' => 'Eingelesen aus ' . mb_substr(mb_scrub(basename($originalname)), 0, 120),
+                'app_version' => null,
+                'schema_version' => (string) (end($inhalt['migrations']) ?: 'none'),
+                'migrations' => $inhalt['migrations'],
+                'migration_count' => count($inhalt['migrations']),
+                'last_migration' => (string) (end($inhalt['migrations']) ?: 'none'),
+                'checksum' => hash_file('sha256', $ziel),
+                'checksum_algorithm' => 'sha256',
+                'compressed' => true,
+                'size_bytes' => filesize($ziel),
+                'table_count' => $inhalt['tabellen'],
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        } catch (\PDOException) {
+            throw new \RuntimeException('Die Datei ist beschädigt oder keine Datenbank von Abiplaner.');
+        } finally {
+            foreach (['', '-wal', '-shm', '-journal'] as $endung) {
+                if (file_exists($roh . $endung)) {
+                    @unlink($roh . $endung);
+                }
+            }
+        }
+
+        Log::info('Sicherung eingelesen: ' . basename($ziel));
+
+        return basename($ziel);
+    }
+
+    /**
+     * Ist die Datei eine unbeschädigte Abiplaner-Datenbank?
+     *
+     * @return array{migrations: list<string>, tabellen: int, school_number: ?string, school_name: ?string}
+     */
+    private function datenbankPruefen(string $datei): array
+    {
+        $pdo = new \PDO('sqlite:' . $datei);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $wert = fn (string $sql): mixed => $pdo->query($sql)->fetchColumn();
+
+        $eigene = (int) $wert("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('schools', 'migrations', 'users')");
+        if ($wert('PRAGMA integrity_check') !== 'ok' || $eigene !== 3) {
+            throw new \RuntimeException('Die Datei ist beschädigt oder keine Datenbank von Abiplaner.');
+        }
+        $schule = $pdo->query('SELECT school_number, name FROM schools LIMIT 1')->fetch(\PDO::FETCH_ASSOC) ?: [];
+
+        return [
+            'migrations' => array_values(array_map(strval(...), $pdo->query('SELECT migration FROM migrations ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN))),
+            'tabellen' => (int) $wert("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"),
+            'school_number' => isset($schule['school_number']) ? (string) $schule['school_number'] : null,
+            'school_name' => isset($schule['name']) ? (string) $schule['name'] : null,
+        ];
     }
 
     public function deleteBackup(?School $school, string $filename): void
@@ -193,8 +343,10 @@ class TenantBackupService
      * Stands → Sicherung entpacken und prüfen (integrity_check) → Verbindung
      * schließen → Datei austauschen → fehlende Migrationen nachziehen
      * (Sicherung aus einer älteren Programmversion).
+     *
+     * @return string Dateiname der Sicherung vom Stand unmittelbar davor
      */
-    public function restoreBackup(?School $school, string $filename): void
+    public function restoreBackup(?School $school, string $filename): string
     {
         $filename = self::sanitizeBackupFilename($filename);
         $backupPath = $this->sicherungsVerzeichnis() . DIRECTORY_SEPARATOR . $filename;
@@ -208,7 +360,7 @@ class TenantBackupService
         $neu = $ziel . '.wiederherstellung';
 
         Log::warning('Wiederherstellung aus ' . $filename);
-        $this->createBackup(null, 'vor-wiederherstellung');
+        $vorher = $this->createBackup(null, 'vor-wiederherstellung')['filename'];
 
         try {
             str_ends_with($backupPath, '.gz')
@@ -251,6 +403,8 @@ class TenantBackupService
         Artisan::call('migrate', ['--force' => true]);
 
         Log::info('Wiederherstellung abgeschlossen: ' . $filename);
+
+        return $vorher;
     }
 
     /**
@@ -334,6 +488,7 @@ class TenantBackupService
             'school_number' => $schule?->school_number,
             'school_name' => $schule?->name,
             'description' => $description,
+            'app_version' => (string) config('abiplaner.version'),
             'laravel_version' => app()->version(),
             'php_version' => phpversion(),
             'schema_version' => $migrations !== [] ? (string) end($migrations) : 'none',
@@ -424,10 +579,19 @@ class TenantBackupService
         if ($ein === false || $aus === false) {
             throw new \Exception('Sicherung konnte nicht entpackt werden.');
         }
-        while (! gzeof($ein)) {
-            fwrite($aus, (string) gzread($ein, 1 << 20));
+        $geschrieben = 0;
+        while (! gzeof($ein) && $geschrieben <= self::HOECHSTENS_ENTPACKT) {
+            $stueck = gzread($ein, 1 << 20);
+            if ($stueck === false || $stueck === '') {
+                break;
+            }
+            $geschrieben += strlen($stueck);
+            fwrite($aus, $stueck);
         }
         gzclose($ein);
         fclose($aus);
+        if ($geschrieben > self::HOECHSTENS_ENTPACKT) {
+            throw new \RuntimeException('Die Sicherung ist ungewöhnlich groß und wird nicht entpackt.');
+        }
     }
 }

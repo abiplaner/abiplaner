@@ -15,9 +15,13 @@
 
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            
-            
-            
+
+            @unlessarchive
+            @if($dbExists)
+                @include('backups._wiederherstellen')
+            @endif
+            @endarchive
+
             <!-- Info Box -->
             <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <div class="flex items-start">
@@ -108,11 +112,11 @@
                             <table class="min-w-full divide-y divide-gray-200">
                                 <thead class="bg-gray-50">
                                     <tr>
-                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Dateiname</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sicherung</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Größe</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Version</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Erstellt am</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stand vom</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Aktionen</th>
                                     </tr>
                                 </thead>
@@ -120,12 +124,8 @@
                                     @foreach($backups as $backup)
                                     <tr class="hover:bg-gray-50">
                                         <td class="px-6 py-4 text-sm font-medium text-gray-900">
-                                            <div>{{ $backup['filename'] }}</div>
-                                            @if(isset($backup['metadata']['description']))
-                                                <div class="text-xs text-gray-500 mt-1">
-                                                    📝 {{ $backup['metadata']['description'] ?? '–' }}
-                                                </div>
-                                            @endif
+                                            <div>{{ $backup['bezeichnung'] }}</div>
+                                            <div class="text-xs font-normal text-gray-500 mt-1 break-all">{{ $backup['filename'] }}</div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             {{ $backup['size_human'] }}
@@ -133,6 +133,9 @@
                                         <td class="px-6 py-4 text-sm text-gray-500">
                                             @if(isset($backup['metadata']))
                                                 <div class="space-y-1">
+                                                    @if($backup['programmversion'] !== null)
+                                                        <div class="font-medium text-gray-700">Abiplaner {{ $backup['programmversion'] }}</div>
+                                                    @endif
                                                     <div class="text-xs">
                                                         🔢 {{ $backup['metadata']['migration_count'] ?? 'n/a' }} Migrations
                                                     </div>
@@ -171,7 +174,7 @@
                                             @endif
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            {{ $backup['created_at']->format('d.m.Y H:i') }}
+                                            {{ $backup['stand_unbekannt'] ? 'eingelesen am ' : '' }}{{ $backup['stand']->format('d.m.Y H:i') }}
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                             <div class="flex justify-end gap-2">
@@ -200,31 +203,16 @@
                                                     @if($backup['compatible'] === false)
                                                         <button type="button" 
                                                                 class="text-gray-400 cursor-not-allowed" 
-                                                                title="Inkompatibel - Restore nicht möglich"
+                                                                title="Stammt aus einer neueren Programmversion"
                                                                 disabled>
-                                                            🔄
+                                                            Wiederherstellen
                                                         </button>
                                                     @else
-                                                        @php
-                                                            // Die Umbrueche muessen aus PHP kommen: im Attribut waere "\n"
-                                                            // nur Text, und {{ }} wuerde eine HTML-Entity escapen.
-                                                            $restoreFrage = ($backup['outdated']
-                                                                ? "ACHTUNG: Backup ist veraltet! Nach Restore wird Migration empfohlen.\n\n"
-                                                                : '')."Dies überschreibt die aktuelle Datenbank!\n\nFortfahren?";
-                                                        @endphp
-                                                        <form method="POST" 
-                                                              action="{{ route('backups.restore') }}" 
-                                                              class="inline"
-                                                              data-confirm="{{ $restoreFrage }}">
-                                                            @csrf
-                                                            <input type="hidden" name="filename" value="{{ $backup['filename'] }}">
-                                                            <button type="submit" 
-                                                                    data-busy="Wird wiederhergestellt …"
-                                                                    class="text-green-600 hover:text-green-900" 
-                                                                    title="{{ $backup['outdated'] ? 'Veraltet - Migration nach Restore empfohlen' : 'Wiederherstellen' }}">
-                                                                🔄
-                                                            </button>
-                                                        </form>
+                                                        <button type="button" x-data
+                                                                x-on:click="$dispatch('sicherung-waehlen', @js($backup['filename']))"
+                                                                class="rounded-md border border-blue-300 px-3 py-1 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                                                            Wiederherstellen
+                                                        </button>
                                                     @endif
                                                 @endif
                                                 

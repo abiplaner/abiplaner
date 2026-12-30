@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\TenantBackupService;
 use App\Support\Einrichtungscode;
 use App\Http\Middleware\DesktopZugang;
 use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
 
 class BackupController extends Controller
@@ -171,24 +173,64 @@ class BackupController extends Controller
             'filename' => ['required', 'string', 'regex:/^backup_[\w\-\.]+\.(sql|sql\.gz|sqlite\.gz)$/'],
         ]);
         
+        /** @var \App\Models\User $ich */
+        $ich = $request->user();
+        $email = $ich->email;
+
         try {
-            $this->backupService->restoreBackup($school, $request->filename);
-            
-            ActivityLogger::log(
-                'backup_restored', 
-                'School', 
-                $school->school_number, 
-                "Backup wiederhergestellt: {$request->filename}"
-            );
-            
+            $vorher = $this->backupService->restoreBackup($school, (string) $request->filename);
+        } catch (\Throwable $e) {
             return redirect()
                 ->route('backups.index')
-                ->with('success', "Backup erfolgreich wiederhergestellt: {$request->filename}");
-        } catch (\Exception $e) {
-            return redirect()
-                ->route('backups.index')
-                ->with('error', 'Wiederherstellung fehlgeschlagen: ' . $e->getMessage());
+                ->with('error', 'Die Wiederherstellung ist fehlgeschlagen: ' . $e->getMessage());
         }
+
+        // Ab hier gelten Benutzerkonten und Sitzungen aus der Sicherung. Alte
+        // Anmeldungen daraus dürfen nicht wieder aufleben, und die eigene
+        // Benutzernummer kann dort jemand anderem gehören: Angemeldet bleibt
+        // nur, wer mit derselben E-Mail-Adresse auch dort Schuladmin ist.
+        DB::table('sessions')->delete();
+        auth()->guard('web')->logoutCurrentDevice();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        $nutzer = User::query()->where('email', $email)->where('is_active', true)->first();
+        $text = "Die Sicherung ist wiederhergestellt. Der Stand unmittelbar davor liegt als „{$vorher}“ im Sicherungsordner.";
+
+        if ($nutzer?->isAdmin()) {
+            auth()->guard('web')->login($nutzer);
+            ActivityLogger::log('backup_restored', 'School', $school->school_number, "Backup wiederhergestellt: {$request->filename}");
+
+            return redirect()->route('backups.index')->with('success', $text);
+        }
+
+        // In der Desktop-App meldet EinzelplatzAnmeldung gleich wieder an.
+        return DesktopZugang::aktiv()
+            ? redirect()->route('dashboard')->with('success', $text)
+            : redirect()->route('login')->with('status', $text . ' Bitte melden Sie sich mit einem Konto aus dieser Sicherung an.');
+    }
+
+    /**
+     * Sicherung aus einer anderen Datei übernehmen. Danach öffnet sich der
+     * Dialog wieder, die Datei ist ausgewählt.
+     */
+    public function einlesen(Request $request): RedirectResponse
+    {
+        $request->validate(['datei' => ['required', 'file']], [
+            'datei.required' => 'Bitte wählen Sie eine Datei aus.',
+            'datei.uploaded' => 'Die Datei ließ sich nicht hochladen. Vermutlich ist sie zu groß (Grenze: ' . ini_get('upload_max_filesize') . 'B). Kopieren Sie sie in diesem Fall direkt in den Sicherungsordner.',
+        ]);
+        /** @var \Illuminate\Http\UploadedFile $datei */
+        $datei = $request->file('datei');
+
+        try {
+            $name = $this->backupService->einlesen((string) $datei->getRealPath(), $datei->getClientOriginalName());
+        } catch (\RuntimeException $e) {
+            return redirect()->route('backups.index', ['wiederherstellen' => 1])->withErrors(['datei' => $e->getMessage()]);
+        }
+        ActivityLogger::log('backup_imported', 'School', app(\App\Services\AktuelleSchule::class)->schule()?->school_number, "Backup eingelesen: {$name}");
+
+        return redirect()->route('backups.index', ['wiederherstellen' => $name]);
     }
     
     /**
