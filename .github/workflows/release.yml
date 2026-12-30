@@ -27,6 +27,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      update_von:
+        description: 'Nummer eines früheren Laufs: Update des Abiplaner-Servers von dessen Paket prüfen (leer = ohne)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -120,6 +125,9 @@ jobs:
   windows:
     needs: version
     runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read   # Paket eines früheren Laufs laden
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -147,10 +155,21 @@ jobs:
       # Vor dem Probelauf: So ist das Paket auch zum Untersuchen da, wenn er scheitert.
       - uses: actions/upload-artifact@v7
         with: { name: windows, path: aus/, if-no-files-found: error }
+      - name: Vorgänger für die Update-Prüfung laden
+        if: inputs.update_von != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: vorgaenger
+          run-id: ${{ inputs.update_von }}
+          github-token: ${{ github.token }}
       - name: Probelauf des Abiplaner-Servers als Windows-Dienst
         shell: pwsh
         timeout-minutes: 25
-        run: ./desktop/server/probelauf.ps1 -Wegwerfrechner
+        run: |
+          $alt = 'vorgaenger/Abiplaner-Server-Setup.exe'
+          if (Test-Path $alt) { ./desktop/server/probelauf.ps1 -Wegwerfrechner -Vorgaenger (Resolve-Path $alt).Path }
+          else { ./desktop/server/probelauf.ps1 -Wegwerfrechner }
 
   linux:
     needs: version
