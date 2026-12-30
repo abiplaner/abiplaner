@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\TenantBackupService;
+use App\Support\Einrichtungscode;
 use App\Http\Middleware\DesktopZugang;
 use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
@@ -84,13 +85,14 @@ class BackupController extends Controller
      * Datenbank komplett zurücksetzen (Neustart mit der Einrichtung).
      *
      * Doppelt abgesichert: das Wort ZURÜCKSETZEN eintippen und das eigene
-     * Passwort angeben. Vorher sichert der Dienst den Stand.
+     * Passwort angeben (entfällt in der Einzelplatz-App, dort gibt es keins).
+     * Vorher sichert der Dienst den Stand.
      */
     public function zuruecksetzen(Request $request): RedirectResponse
     {
         $request->validate([
             'bestaetigung' => ['required', 'string', 'in:ZURÜCKSETZEN'],
-            'password' => ['required', 'current_password'],
+            'password' => DesktopZugang::aktiv() ? ['exclude'] : ['required', 'current_password'],
         ], [
             'bestaetigung.in' => 'Bitte genau „ZURÜCKSETZEN“ (in Großbuchstaben) eintippen.',
         ], [
@@ -109,7 +111,9 @@ class BackupController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('ersteinrichtung.show')
-            ->with('success', "Abiplaner wurde zurückgesetzt. Der bisherige Stand liegt als Sicherung {$sicherung} im Sicherungsordner.");
+            ->with('success', "Abiplaner wurde zurückgesetzt. Der bisherige Stand liegt als Sicherung {$sicherung} im Sicherungsordner."
+                // Wer zurücksetzt, hat sich gerade mit Passwort ausgewiesen.
+                . (Einrichtungscode::noetig() ? ' Der neue Einrichtungscode lautet ' . Einrichtungscode::code() . '.' : ''));
     }
 
     /**

@@ -371,11 +371,13 @@
                             <x-text-input id="bestaetigung" name="bestaetigung" type="text" class="block mt-1 w-full" autocomplete="off" required />
                             <x-input-error :messages="$errors->get('bestaetigung')" class="mt-2" />
                         </div>
+                        @unless (\App\Http\Middleware\DesktopZugang::aktiv())
                         <div>
                             <x-input-label for="reset_password" value="Ihr Passwort" />
                             <x-text-input id="reset_password" name="password" type="password" class="block mt-1 w-full" autocomplete="current-password" required />
                             <x-input-error :messages="$errors->get('password')" class="mt-2" />
                         </div>
+                        @endunless
                         <div>
                             <x-danger-button class="w-full justify-center">Alle Daten löschen</x-danger-button>
                         </div>

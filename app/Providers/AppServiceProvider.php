@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +37,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Security-Checkliste M6: Nicht jedem Client blind als Proxy vertrauen,
+        // sonst lassen sich X-Forwarded-*-Angaben von außen fälschen.
+        $proxys = preg_split('/[\s,]+/', (string) config('abiplaner.proxys'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        TrustProxies::at($proxys === ['keine'] ? [] : $proxys);
+
         // Archiv-Direktive (Modul 1.1): Views blenden Aktions-Buttons in
         // der schreibgeschützten Archivansicht aus.
         //   @archive ... @endarchive        → nur in der Archivansicht

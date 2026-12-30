@@ -2,7 +2,10 @@
 #
 #   docker compose -f docker/schule/compose.yaml up -d --build
 #
-# Danach im Browser oder in der Desktop-App (Modus „Schulserver“):
+# Baut das Image selbst. Ohne Quelltext geht es mit compose.schule.yaml, die
+# das fertige Image lädt (sie hängt als compose.yaml an jedem Release).
+#
+# Danach im Browser:
 #   http://<name-des-servers>:8080
 #
 # Alle Daten liegen im Volume abiplaner-daten (Datenbank, Sicherungen,

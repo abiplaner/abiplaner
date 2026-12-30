@@ -22,15 +22,26 @@ fi
 
 cd /app
 php artisan abiplaner:vorbereiten --no-interaction
+
+# Adresse und HTTPS (ABIPLANER_HTTPS, siehe compose.schule.yaml). Die Datei
+# „umgebung“ enthält geprüfte Zeilen NAME=Wert (App\Support\ServerHttps).
+php artisan abiplaner:https --no-interaction
+set -a
+. "$DATEN/https/umgebung"
+set +a
+
 php artisan optimize --no-interaction >/dev/null
 
 # Scheduler (nächtliche Sicherung 02:00 u. a.) — einfache Schleife, kein cron
-# im Container nötig. Stirbt der Webserver, beendet Docker den Container samt
+# im Container nötig. Der Takt
+# folgt der Uhr: Mit festen 60 Sekunden Pause verschöbe er sich, und die Minute
+# der nächtlichen Sicherung fiele gelegentlich aus. Stirbt der Webserver, beendet Docker den Container samt
 # Schleife.
 (
     while true; do
         php artisan schedule:run --no-interaction >/dev/null 2>&1 || true
-        sleep 60
+        s=$(date +%S)
+        sleep $((60 - ${s#0}))
     done
 ) &
 

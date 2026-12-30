@@ -1,13 +1,14 @@
-# FrankenPHP-Konfiguration des Schulservers. HTTPS übernimmt ein vorgeschalteter
-# Proxy der Schule oder ABIPLANER_TLS (siehe compose.yaml); ohne beides läuft
-# der Container im Schulnetz auf http://<server>:8080.
+# FrankenPHP-Konfiguration des Schulservers. Ports, Namen und HTTPS schreibt
+# `artisan abiplaner:https` bei jedem Start nach /data/https (App\Support\ServerHttps);
+# ohne ABIPLANER_HTTPS läuft der Container auf http://<server>:8080.
 {
 	frankenphp
 	admin off
-	auto_https off
+	skip_install_trust
+	import /data/https/global.caddy
 }
 
-:8080 {
+(abiplaner) {
 	root * /app/public
 	encode zstd gzip
 
@@ -33,3 +34,5 @@
 
 	php_server
 }
+
+import /data/https/seiten.caddy

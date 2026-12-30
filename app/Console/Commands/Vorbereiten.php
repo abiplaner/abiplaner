@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Http\Middleware\DesktopZugang;
+use App\Support\Einrichtungscode;
 use App\Support\Importablage;
 use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\Migrator;
@@ -24,7 +25,9 @@ use Illuminate\Support\Facades\Schema;
  *      und die bayernweiten Termine abgleichen (termine:einspielen).
  *   5. Einmal täglich eine automatische Sicherung.
  *   6. Liegen gebliebene Importdateien (Namen von Schülern!) entfernen.
- *   7. Desktop-App, nur nach einem Update: alle Blade-Vorlagen übersetzen.
+ *   7. Desktop-App und Windows-Server, nur nach einem Update: alle
+ *      Blade-Vorlagen übersetzen.
+ *   8. Schulserver vor der Einrichtung: Einrichtungscode ausgeben.
  *
  * Die Schule selbst legt der Einrichtungsassistent an.
  */
@@ -91,6 +94,7 @@ class Vorbereiten extends Command
 
         Importablage::aufraeumen();
         $this->vorlagenUebersetzen();
+        $this->einrichtungscodeZeigen();
 
         return self::SUCCESS;
     }
@@ -102,14 +106,15 @@ class Vorbereiten extends Command
      * gleichzeitig, ersetzen beide dieselbe Datei; Windows verweigert das, solange
      * die andere sie liest („Zugriff verweigert (code: 5)“) — ein 500er.
      *
-     * Nur in der Desktop-App und nur bei einer neuen Programmversion: Der
-     * Schulserver ruft ohnehin `artisan optimize` auf (docker/schule/start.sh),
+     * Nur in der Desktop-App und beim Windows-Server und nur bei einer neuen
+     * Programmversion: Der Docker-Container ruft ohnehin `artisan optimize` auf (docker/schule/start.sh),
      * in der Entwicklung sollen geänderte Vorlagen sofort wirken. Aus einer
      * laufenden Seite heraus (Sicherung einspielen) darf es nicht laufen.
      */
     private function vorlagenUebersetzen(): void
     {
-        if (! DesktopZugang::aktiv() || ! app()->runningInConsole()) {
+        $gewuenscht = DesktopZugang::aktiv() || config('abiplaner.windows_dienst');
+        if (! $gewuenscht || ! app()->runningInConsole()) {
             return;
         }
 
@@ -129,6 +134,23 @@ class Vorbereiten extends Command
             // erste Aufruf der Seite, und der nächste Start versucht es erneut.
             $this->warn('Vorlagen nicht übersetzt: ' . $e->getMessage());
         }
+    }
+
+    private function einrichtungscodeZeigen(): void
+    {
+        if (! Einrichtungscode::noetig()) {
+            return;
+        }
+        if (DB::table('schools')->exists()) {
+            Einrichtungscode::verwerfen();
+
+            return;
+        }
+
+        $this->line(str_repeat('=', 60));
+        $this->line('  Einrichtungscode: ' . Einrichtungscode::code());
+        $this->line('  Der Assistent im Browser fragt beim ersten Aufruf danach.');
+        $this->line(str_repeat('=', 60));
     }
 
     /**

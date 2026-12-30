@@ -33,6 +33,7 @@ RUN npm run build
 # --- 3. Laufzeit -----------------------------------------------------------
 FROM php-basis AS laufzeit
 LABEL org.opencontainers.image.title="Abiplaner" \
+      org.opencontainers.image.source="https://github.com/abiplaner/abiplaner" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
 
 WORKDIR /app
@@ -63,7 +64,7 @@ RUN chmod +x /usr/local/bin/abiplaner-start \
 
 USER abiplaner
 VOLUME /data
-EXPOSE 8080
+EXPOSE 8080 8443
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/up || exit 1

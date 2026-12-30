@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * Rückmeldungen zur Einzelplatz-Version (27.11.2026): Sicherungsseite,
- * Zurücksetzen, Passwort vergessen, Rollen Schuladmin/Planer, deutsches
+ * Zurücksetzen, Anmeldung, Rollen Schuladmin/Planer, deutsches
  * Profil, Schuljahr in Verwaltung und globalem Kalender.
  */
 class EinzelplatzVerwaltungTest extends TenantTestCase
@@ -104,20 +104,52 @@ class EinzelplatzVerwaltungTest extends TenantTestCase
 
     // --- Passwort vergessen ----------------------------------------------
 
-    public function test_passwort_vergessen_in_der_desktop_app_setzt_direkt(): void
+    public function test_die_desktop_app_kommt_ohne_anmeldung_aus(): void
     {
-        $this->alsDesktop()->get(route('password.request'))
+        $this->alsDesktop()->get(route('dashboard'))->assertOk()->assertDontSee('Abmelden');
+        $this->assertAuthenticatedAs($this->admin);
+
+        $this->alsDesktop()->get(route('login'))->assertRedirect();
+        $this->alsDesktop()->get(route('profile.edit'))
             ->assertOk()
-            ->assertSee('Ada Admin')
-            ->assertSee('Neues Passwort');
+            ->assertSee('Profilangaben')
+            ->assertDontSee('Passwort ändern')
+            ->assertDontSee('Konto löschen');
+        $this->alsDesktop()->get(route('backups.index'))->assertOk()->assertDontSee('Ihr Passwort');
+        $this->alsDesktop()->post(route('backups.zuruecksetzen'), ['bestaetigung' => 'falsch'])
+            ->assertSessionHasErrors('bestaetigung')
+            ->assertSessionDoesntHaveErrors('password');
+    }
 
-        $this->alsDesktop()->post(route('password.email'), [
-            'user_id' => $this->planer->id,
-            'password' => 'Neu-Passwort-2026',
-            'password_confirmation' => 'Neu-Passwort-2026',
-        ])->assertRedirect(route('login'));
+    public function test_die_desktop_app_meldet_kein_gesperrtes_konto_an(): void
+    {
+        $this->admin->update(['is_active' => false]);
 
-        $this->assertTrue(Hash::check('Neu-Passwort-2026', (string) $this->planer->fresh()?->password));
+        $this->alsDesktop()->get(route('dashboard'))->assertOk();
+        $this->assertAuthenticatedAs($this->planer);
+    }
+
+    public function test_der_schulserver_verlangt_weiter_die_anmeldung(): void
+    {
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_die_einrichtung_in_der_desktop_app_fragt_kein_passwort_ab(): void
+    {
+        User::query()->delete();
+        School::query()->delete();
+
+        $this->alsDesktop()->get(route('ersteinrichtung.show'))->assertOk()->assertDontSee('Passwort');
+        $this->alsDesktop()->post(route('ersteinrichtung.store'), [
+            'school_number' => '1234',
+            'name' => 'Gymnasium Neu',
+            'short_name' => 'GN',
+            'admin_name' => 'Erste Person',
+            'admin_email' => 'erste@example.org',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('dashboard'));
+
+        $this->alsDesktop()->get(route('dashboard'))->assertOk();
     }
 
     public function test_passwort_vergessen_auf_dem_server_schickt_eine_mail(): void
@@ -175,6 +207,7 @@ class EinzelplatzVerwaltungTest extends TenantTestCase
         School::query()->delete();
 
         $this->post(route('ersteinrichtung.store'), [
+            'einrichtungscode' => \App\Support\Einrichtungscode::code(),
             'school_number' => '1234',
             'name' => 'Gymnasium Neu',
             'short_name' => 'GN',

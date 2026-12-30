@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\DesktopZugang;
 use App\Models\School;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Support\Einrichtungscode;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 use Illuminate\View\View;
 
@@ -97,14 +100,25 @@ class ErsteinrichtungController extends Controller
         $this->nurVorDerEinrichtung();
 
         $daten = $request->validate([
+            'einrichtungscode' => Einrichtungscode::noetig()
+                ? ['bail', 'required', 'string', 'max:50', function (string $feld, mixed $wert, \Closure $fehler): void {
+                    if (! Einrichtungscode::stimmt((string) $wert)) {
+                        $fehler('Der Einrichtungscode stimmt nicht.');
+                    }
+                }]
+                : ['exclude'],
             'school_number' => ['required', 'string', 'regex:/^[0-9]{4}$/'],
             'name' => ['required', 'string', 'max:255'],
             'short_name' => ['required', 'string', 'max:50'],
             'city' => ['nullable', 'string', 'max:100'],
             'admin_name' => ['required', 'string', 'max:255'],
             'admin_email' => ['required', 'string', 'email', 'max:255'],
-            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            // Die Einzelplatz-App kennt keine Anmeldung (EinzelplatzAnmeldung).
+            'password' => DesktopZugang::aktiv()
+                ? ['exclude']
+                : ['required', 'confirmed', Rules\Password::defaults()],
         ], [
+            'einrichtungscode.required' => 'Bitte geben Sie den Einrichtungscode ein.',
             'school_number.regex' => 'Die Schulnummer hat vier Ziffern, ggf. mit führender Null.',
         ]);
 
@@ -120,6 +134,7 @@ class ErsteinrichtungController extends Controller
                 ->with('error', 'Die Schule konnte nicht angelegt werden. Es wurde nichts gespeichert; bitte versuchen Sie es noch einmal.');
         }
 
+        Einrichtungscode::verwerfen();
         Auth::login($nutzer);
         $request->session()->regenerate();
 
@@ -153,7 +168,7 @@ class ErsteinrichtungController extends Controller
         $nutzer = User::create([
             'name' => $daten['admin_name'],
             'email' => $daten['admin_email'],
-            'password' => Hash::make($daten['password']),
+            'password' => Hash::make($daten['password'] ?? Str::random(40)),
             'role' => 'admin',
             'school_id' => $schule->getKey(),
             'is_active' => true,
