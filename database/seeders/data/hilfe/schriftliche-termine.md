@@ -33,9 +33,13 @@ dauert immer 30 Minuten.
 
 ## Die Terminübersicht
 
-Sie zeigt je Termin, wie viele Kurs-Slots es gibt, wie viele davon einen Raum
-und wie viele einen Sitzplan haben — oben als Kennzahlen, in der Liste als
-Marke *„Alle Räume zugeordnet ✓"* oder *„… noch ohne Sitzplan"*.
+Sie zeigt je Tag, ob alle Kurse versorgt sind: **alle Räume zugeordnet** oder
+etwa **3 Kurse ohne Raum**. Ein Klick auf die gelbe Marke führt zur
+Raumzuordnung dieses Tages und nennt die Kurse. Oben steht der Stand für das
+ganze Prüfungsjahr, für Räume und für Sitzpläne.
+
+Ein aufgeteilter Kurs gilt erst als versorgt, wenn alle seine Prüflinge einen
+Raum haben. Ein Hörverstehen-Raum allein genügt nicht.
 
 ## Räume und Schüler zuordnen
 
@@ -48,10 +52,10 @@ sortiert.
 2. Je Slot die Kurse ankreuzen.
 3. Speichern.
 
-> **Die Warnung auf der Maske ist zu streng.** Sie sagt, vorhandene
-> Sitzplatzzuweisungen gingen verloren. Tatsächlich werden **nur wirklich
-> geänderte** Zuordnungen ersetzt; unveränderte behalten ihre Sitzpläne. Die
-> Erfolgsmeldung nennt, wie viele neu kamen und wie viele entfernt wurden.
+Unveränderte Zuordnungen behalten beim Speichern ihre Sitzpläne. Ginge durch
+eine Änderung etwas verloren, warnt die Maske vor dem Speichern und nennt Kurs,
+Raum und Zahl der Plätze. Aufsichten gehören zum Raum: Sie bleiben, solange dort
+an dem Tag noch geprüft wird.
 
 Anders verhält sich die Sammelbearbeitung *alle Zuordnungen eines Termins auf
 einmal*: Dort werden tatsächlich alle gelöscht und neu angelegt — die Sitzpläne

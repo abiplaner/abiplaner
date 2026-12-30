@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 class TestschuleSeederTest extends TenantTestCase
 {
+    use MitTestschule;
+
     public function test_seeder_erzeugt_vollstaendigen_pruefungsjahrgang(): void
     {
         $school = $this->createTestSchool();
@@ -501,38 +503,6 @@ class TestschuleSeederTest extends TenantTestCase
 
         $this->assertGreaterThan(0, $blockierend);
         $this->assertGreaterThan(0, $nichtBlockierend, 'Nicht jede Veranstaltung blockiert Prüfungen.');
-    }
-
-    private function seedTestschule(): void
-    {
-        config(['testschule.seed' => TestschuleSeeder::STANDARD_SEED]);
-
-        $seeder = new TestschuleSeeder();
-        $seeder->setCommand($this->kommandoAttrappe());
-        $seeder->run();
-    }
-
-    /**
-     * Der Seeder meldet seinen Fortschritt über `$this->command`. Im Test gibt
-     * es kein Artisan-Kommando, deshalb eine stille Attrappe — sonst müsste der
-     * Seeder seine Ausgabe umständlich abschaltbar machen.
-     */
-    private function kommandoAttrappe(): \Illuminate\Console\Command
-    {
-        return new class extends \Illuminate\Console\Command
-        {
-            public function info($string, $verbosity = null): void
-            {
-            }
-
-            public function warn($string, $verbosity = null): void
-            {
-            }
-
-            public function line($string, $style = null, $verbosity = null): void
-            {
-            }
-        };
     }
 
     /**

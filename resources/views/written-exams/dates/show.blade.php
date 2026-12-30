@@ -61,14 +61,27 @@
             {{-- Fehlende Kurse --}}
             @if($missingCourses->isNotEmpty())
                 <div class="bg-amber-50 dark:bg-amber-900/20 border-l-4 border-amber-400 px-4 py-3 rounded-lg text-sm text-amber-800 dark:text-amber-200">
-                    <p class="font-semibold mb-1">Noch nicht zugeordnete Kurse:</p>
+                    <div class="flex items-center justify-between gap-3 mb-1">
+                        <p class="font-semibold">{{ \App\Services\SchriftlicheRaumStatusService::text($missingCourses->count()) }}</p>
+                        @unlessarchive
+                        @can('create', \App\Models\WrittenExamAssignment::class)
+                            <a href="{{ route('written-exams.dates.day-assign', $date->exam_date->format('Y-m-d')) }}#ohne-raum" class="font-medium underline hover:no-underline">Jetzt zuordnen</a>
+                        @endcan
+                        @endarchive
+                    </div>
                     <div class="flex flex-wrap gap-1.5">
-                        @foreach($missingCourses as $course)
+                        @foreach($missingCourses as $offenerKurs)
                             <span class="px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700 bg-white dark:bg-gray-800 font-mono text-xs">
-                                {{ $course->course_code }} ({{ $course->writtenStudents->count() }})
+                                {{ $offenerKurs['kurs']->course_code }} ({{ $offenerKurs['kurs']->writtenStudents->count() }}) – {{ \App\Services\SchriftlicheRaumStatusService::hinweis($offenerKurs) }}
                             </span>
                         @endforeach
                     </div>
+                </div>
+            @endif
+
+            @if($missingCourses->isEmpty() && $relevantCourses->contains(fn ($k) => $k->writtenStudents->isNotEmpty()))
+                <div class="bg-green-50 dark:bg-green-900/20 border-l-4 border-green-400 px-4 py-3 rounded-lg text-sm font-medium text-green-800 dark:text-green-200">
+                    Alle Räume zugeordnet
                 </div>
             @endif
 

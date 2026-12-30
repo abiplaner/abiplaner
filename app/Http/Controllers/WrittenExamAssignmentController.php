@@ -351,7 +351,7 @@ class WrittenExamAssignmentController extends Controller
                 ->where('room_id', $room->id)
                 ->delete();
 
-            return back()->with('success', $count . ' Zuordnung(en) für Raum ' . $room->room_number . ' erfolgreich gelöscht.');
+            return back()->with('success', $count . ' Zuordnung(en) für ' . $room->bezeichnung . ' erfolgreich gelöscht.');
 
         } catch (\Exception $e) {
             return back()->with('error', 'Fehler beim Löschen: ' . $e->getMessage());

@@ -11,7 +11,7 @@
                 @if($availableYears->count() > 1)
                     <form method="GET" action="{{ route('written-exams.dates.index') }}">
                         <select name="year" data-submit-on-change
-                                class="text-sm border border-gray-300 dark:border-gray-600 rounded-md px-2 py-1.5 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200">
+                                class="text-sm border border-gray-300 dark:border-gray-600 rounded-md pl-2 pr-8 py-1.5 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200">
                             @foreach($availableYears as $yr)
                                 <option value="{{ $yr }}" @selected($yr == $activeYear)>{{ $yr }}</option>
                             @endforeach
@@ -84,7 +84,8 @@
                             </div>
                             @if(!$roomDone)
                                 <p class="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                                    {{ $statsTotal - $statsWithRoom }} Kurs{{ ($statsTotal - $statsWithRoom) !== 1 ? 'e' : '' }} noch ohne Raum
+                                    @php $ersterOffenerTag = $datesByDay->search(fn ($termine) => $termine->contains(fn ($t) => ($offeneKurseByDate[$t->id] ?? collect())->isNotEmpty())); @endphp
+                                    <a href="#tag-{{ $ersterOffenerTag }}" class="underline hover:no-underline">{{ \App\Services\SchriftlicheRaumStatusService::text($statsTotal - $statsWithRoom) }}</a>
                                 </p>
                             @else
                                 <p class="text-xs text-green-600 dark:text-green-400 mt-1">Alle Räume zugeordnet ✓</p>
@@ -164,8 +165,9 @@
                         }
                         $dayRoomCount   = $dayRoomIds->unique()->count();
                         $dayHvRoomCount = $dayHvRoomIds->unique()->count();
+                        $dayOffen       = $dayDates->flatMap(fn ($d) => $offeneKurseByDate[$d->id] ?? collect());
                     @endphp
-                    <div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg overflow-hidden">
+                    <div id="tag-{{ $dayKey }}" style="scroll-margin-top: 5rem" class="bg-white dark:bg-gray-800 shadow-sm rounded-lg overflow-hidden">
                         {{-- Tag-Header --}}
                         <div class="px-4 py-2.5 bg-gray-50 dark:bg-gray-700/60 border-b border-gray-200 dark:border-gray-600 flex items-center justify-between">
                             <div class="flex items-center gap-2 flex-wrap">
@@ -209,6 +211,10 @@
                                         </svg>
                                         +{{ $dayHvRoomCount }} HV
                                     </span>
+                                @endif
+                                {{-- Raumstatus des Tages --}}
+                                @if($dayStudentTotal > 0)
+                                    @include('written-exams.dates._raumstatus', ['offen' => $dayOffen, 'tag' => $dayKey])
                                 @endif
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
@@ -345,6 +351,7 @@
                                     $slot            = $date->slot;
                                     $eligible        = $eligibleCoursesByDate[$date->id] ?? collect();
                                     $dateAssignments = $assignmentsByDate->get($date->id, collect());
+                                    $offenJeKurs     = ($offeneKurseByDate[$date->id] ?? collect())->keyBy(fn ($o) => $o['kurs']->id);
                                 @endphp
                                 @if($eligible->isEmpty()) @continue @endif
                                 @php
@@ -401,13 +408,23 @@
                                                         ->values();
                                                 @endphp
                                                 @if($courseAssignments->isEmpty())
-                                                    <span
-                                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800"
-                                                        title="Kein Raum zugewiesen">
+                                                    @php
+                                                        $offen = $offenJeKurs->get($course->id);
+                                                        $teile = $dateAssignments->where('course_id', $course->id)->filter(fn ($a) => $a->room)
+                                                            ->map(fn ($a) => $a->room->kurznummer)->unique()->join(', ');
+                                                    @endphp
+                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs {{ $offen ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800' : 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-700' }}"
+                                                          title="{{ $offen ? 'Nicht alle Prüflinge haben einen Raum' : 'Auf mehrere Räume aufgeteilt' }}">
                                                         <span class="font-mono font-semibold">{{ $course->course_code }}</span>
                                                         <span class="opacity-70">({{ $cnt }})</span>
+                                                        <span>· {{ $offen ? \App\Services\SchriftlicheRaumStatusService::hinweis($offen) : $teile }}</span>
                                                     </span>
                                                 @else
+                                                    @if($offenJeKurs->has($course->id))
+                                                        <span class="inline-flex items-center px-2 py-0.5 rounded border text-xs bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800">
+                                                            <span class="font-mono font-semibold mr-1">{{ $course->course_code }}</span> {{ \App\Services\SchriftlicheRaumStatusService::hinweis($offenJeKurs[$course->id]) }}
+                                                        </span>
+                                                    @endif
                                                     @foreach($courseAssignments as $assignment)
                                                         @php
                                                             $isHv     = $assignment->is_hoerverstaendnis;
@@ -440,9 +457,9 @@
                                                                 : collect();
                                                             $ntaGuestInfo = $ntaGuests->map(fn($a) => ($a->course?->course_code ?? '?') . ' (' . count($a->student_ids ?? []) . ')')->join(', ');
                                                             $chipTitle = $hasSeats
-                                                                ? 'Raum: ' . ($assignment->room?->room_number ?? '') . $typeLabel . ' · ' . $assignment->seat_assignments_count . ' Sitzplatz/Sitzplätze vergeben' . ($ntaGuestInfo ? ' · NTA-Gäste: ' . $ntaGuestInfo : '')
+                                                                ? \App\Models\Room::mitWort($assignment->room?->room_number) . $typeLabel . ' · ' . $assignment->seat_assignments_count . ' Sitzplatz/Sitzplätze vergeben' . ($ntaGuestInfo ? ' · NTA-Gäste: ' . $ntaGuestInfo : '')
                                                                 : ($hasRoom
-                                                                    ? 'Raum: ' . ($assignment->room?->room_number ?? '') . $typeLabel . ' (Sitzplan fehlt)' . ($ntaGuestInfo ? ' · NTA-Gäste: ' . $ntaGuestInfo : '')
+                                                                    ? \App\Models\Room::mitWort($assignment->room?->room_number) . $typeLabel . ' (Sitzplan fehlt)' . ($ntaGuestInfo ? ' · NTA-Gäste: ' . $ntaGuestInfo : '')
                                                                     : 'Kein Raum zugewiesen');
                                                         @endphp
                                                         <{{ $chipTag }}

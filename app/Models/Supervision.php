@@ -43,6 +43,7 @@ class Supervision extends Model
         'central_supervision_type_id',
         'notes',
         'location_text',
+        'verteilung_id',
     ];
 
     public function timeSlot(): BelongsTo
@@ -75,6 +76,7 @@ class Supervision extends Model
         return $this->belongsTo(WrittenExamYearDate::class, 'written_exam_year_date_id');
     }
 
+    /** @return BelongsTo<WrittenExamSupervisionTimeSlot, $this> */
     public function writtenExamSupervisionTimeSlot(): BelongsTo
     {
         return $this->belongsTo(WrittenExamSupervisionTimeSlot::class, 'written_exam_supervision_time_slot_id');

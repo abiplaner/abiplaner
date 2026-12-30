@@ -5,6 +5,8 @@ namespace Tests\Tenant;
 use App\Models\Course;
 use App\Models\ExamPeriod;
 use App\Models\School;
+use App\Models\Student;
+use App\Models\StudentExam;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Models\WrittenExamYearDate;
@@ -93,12 +95,24 @@ class SchriftlicheTermineZeitraumTest extends TenantTestCase
             'lastname' => 'Zeitraum',
         ]);
 
-        return Course::create([
+        $kurs = Course::create([
             'exam_period_id' => $zeitraum->id,
             'subject_id' => $this->termin->slot->subjects->first()->id,
             'course_code' => $code,
             'teacher_id' => $lehrkraft->id,
             'level' => $this->termin->slot->requirement_level,
         ]);
+
+        // Nur wer Prüflinge hat, braucht einen Raum und steht am Termin.
+        $schueler = Student::create([
+            'exam_period_id' => $zeitraum->id,
+            'external_id' => 'ZT-' . $code,
+            'grade' => '13',
+            'firstname' => 'Zoe',
+            'lastname' => 'Zeitraum',
+        ]);
+        StudentExam::create(['student_id' => $schueler->id, 'course_id' => $kurs->id, 'exam_type' => 'written']);
+
+        return $kurs;
     }
 }

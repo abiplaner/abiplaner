@@ -45,16 +45,27 @@
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
 
 
-            {{-- Hinweis bestehende Zuordnungen --}}
             @php $totalExisting = collect($assignmentsByDate)->flatten()->count(); @endphp
-            @if($totalExisting > 0)
-                <div class="bg-amber-50 dark:bg-amber-900/20 border-l-4 border-amber-400 px-4 py-3 rounded-lg text-sm text-amber-800 dark:text-amber-200 flex items-start gap-2">
-                    <svg class="w-5 h-5 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                    </svg>
-                    <span><strong>Hinweis:</strong> Für diesen Tag sind bereits {{ $totalExisting }} Zuordnung(en) vorhanden. Beim Speichern werden diese vollständig ersetzt. Vorhandene Sitzplatzzuweisungen gehen dabei verloren.</span>
+
+            {{-- Raumstatus des Tages, rechnet beim Ankreuzen mit --}}
+            <div id="ohne-raum" style="scroll-margin-top: 5rem">
+                <div x-show="ohneRaum().length > 0" x-cloak
+                     class="bg-amber-50 dark:bg-amber-900/20 border-l-4 border-amber-400 px-4 py-3 rounded-lg text-sm text-amber-800 dark:text-amber-200">
+                    <p class="font-semibold" x-text="ohneRaum().length === 1 ? '1 Kurs ohne Raum' : ohneRaum().length + ' Kurse ohne Raum'"></p>
+                    <div class="flex flex-wrap gap-1.5 mt-1.5">
+                        <template x-for="k in ohneRaum()" :key="k.schluessel">
+                            <span class="px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700 bg-white dark:bg-gray-800 text-xs">
+                                <span class="font-mono font-semibold" x-text="k.kurs"></span>
+                                <span x-text="k.hinweis"></span>
+                            </span>
+                        </template>
+                    </div>
                 </div>
-            @endif
+                <div x-show="ohneRaum().length === 0" x-cloak
+                     class="bg-green-50 dark:bg-green-900/20 border-l-4 border-green-400 px-4 py-3 rounded-lg text-sm font-medium text-green-800 dark:text-green-200">
+                    Alle Räume zugeordnet
+                </div>
+            </div>
 
             {{-- ================================================================
                  Pro Slot: Kursübersicht + Schüler
@@ -114,7 +125,7 @@
                                         <div class="p-2 border rounded text-center text-xs"
                                              :class="isSplit({{ $date->id }}, {{ $course->id }})
                                                  ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-300 dark:border-blue-600'
-                                                 : (getCourseRoom({{ $date->id }}, {{ $course->id }}) ? 'bg-gray-100 dark:bg-gray-900/50 border-gray-300 dark:border-gray-600' : 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800')">
+                                                 : (getCourseRoom({{ $date->id }}, {{ $course->id }}) ? 'bg-gray-100 dark:bg-gray-900/50 border-gray-300 dark:border-gray-600' : 'bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700')">
                                             <div class="font-semibold text-gray-900 dark:text-gray-100 truncate">{{ $course->course_code }}</div>
                                             <div class="text-gray-500 dark:text-gray-400">{{ $regCount }}&thinsp;Schül.</div>
                                             {{-- Raum-Label (normal) oder Split-Indikator --}}
@@ -471,11 +482,21 @@
                 </div>
                 @endif
 
+                {{-- Warnung nur, wenn wirklich etwas verloren geht --}}
+                <div x-show="verlust().length > 0" x-cloak
+                     class="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-400 px-4 py-3 rounded-lg text-sm text-red-800 dark:text-red-200">
+                    <p class="font-semibold">Beim Speichern geht verloren:</p>
+                    <ul class="list-disc ml-5 mt-1">
+                        <template x-for="zeile in verlust()" :key="zeile"><li x-text="zeile"></li></template>
+                    </ul>
+                    <p class="mt-1">Alle anderen Sitzpläne und Aufsichten bleiben, wie sie sind.</p>
+                </div>
+
                 {{-- Submit --}}
                 <div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg px-5 py-4 flex items-center justify-between">                    <div class="text-sm text-gray-600 dark:text-gray-400">
-                        <span x-text="totalAssignments()"></span> Zuordnung(en) werden gespeichert
+                        <span x-text="totalAssignments()"></span> Zuordnung(en)
                         @if($totalExisting > 0)
-                            <span class="ml-1 text-amber-600 dark:text-amber-400">(ersetzt {{ $totalExisting }} bestehende)</span>
+                            <span x-show="verlust().length === 0" class="ml-1">– vergebene Sitzplätze bleiben erhalten</span>
                         @endif
                     </div>
                     <div class="flex items-center gap-3">
@@ -634,6 +655,10 @@
             const courseStudents   = @json($courseStudentsData);   // courseId -> [{id, name}]
             const courseCodes      = @json($courseCodes);           // courseId -> code
             const roomsList        = @json($rooms->map(fn($r) => ['id' => $r->id, 'label' => $r->room_number . ($r->name ? ' – ' . $r->name : '')])->values());
+            // Was es schon gibt: vergebene Plätze je Zuordnung, Aufsichten je Raum
+            const bestand          = @json($bestand);
+            // dateId -> [courseId] der an diesem Termin schreibenden Kurse
+            const kurseJeTermin    = @json(collect($eligibleByDate)->map(fn($k) => $k->pluck('id')->values()));
             // state[dateId][roomId] = { courses: Set, nta: Map<key, {courseId,studentId}> }
             const initialState = {};
             const initialRooms = new Set();
@@ -814,6 +839,63 @@
                     return n;
                 },
 
+                // ---- Raumstatus und Verlustwarnung ----
+
+                // Alle Zuordnungen, wie sie gespeichert würden. Der Schlüssel
+                // entspricht WrittenExamDateController::fingerabdruck().
+                zuordnungen() {
+                    const liste = [];
+                    const dazu = (dateId, courseId, roomId, hv, label, ids) => {
+                        const sortiert = [...ids].map(Number).sort((a, b) => a - b);
+                        liste.push({
+                            dateId: Number(dateId), courseId: Number(courseId), roomId: Number(roomId), hv, ids: sortiert,
+                            schluessel: [dateId, courseId, roomId, hv ? '1' : '0', label, sortiert.join(',')].join('|'),
+                        });
+                    };
+                    Object.entries(this.state).forEach(([d, raeume]) => Object.entries(raeume).forEach(([r, { courses, nta }]) => {
+                        courses.forEach(c => dazu(d, c, r, false, '', []));
+                        const jeKurs = {};
+                        nta.forEach(({ courseId, studentId }) => (jeKurs[courseId] ??= []).push(studentId));
+                        Object.entries(jeKurs).forEach(([c, ids]) => dazu(d, c, r, false, '', ids));
+                    }));
+                    Object.entries(this.splits).forEach(([d, kurse]) => Object.entries(kurse).forEach(([c, gruppen]) =>
+                        gruppen.forEach(g => dazu(d, c, g.roomId, false, g.label, g.studentIds))));
+                    Object.entries(this.hvState).forEach(([d, raeume]) => Object.entries(raeume).forEach(([r, kurse]) =>
+                        kurse.forEach(c => dazu(d, c, r, true, '', []))));
+                    return liste;
+                },
+                ohneRaum() {
+                    const alle = this.zuordnungen().filter(z => !z.hv);
+                    const offen = [];
+                    Object.entries(kurseJeTermin).forEach(([d, kurse]) => kurse.forEach(c => {
+                        const eigene = alle.filter(z => z.dateId === Number(d) && z.courseId === c);
+                        if (eigene.some(z => z.ids.length === 0)) return;
+                        const versorgt = new Set(eigene.flatMap(z => z.ids));
+                        const fehlend = (courseStudents[c] || []).filter(s => !versorgt.has(Number(s.id))).length;
+                        if (fehlend === 0) return;
+                        offen.push({
+                            schluessel: d + '-' + c,
+                            kurs: courseCodes[c] || c,
+                            hinweis: eigene.length === 0 ? '' : (fehlend === 1 ? '– 1 Schüler ohne Raum' : `– ${fehlend} Schüler ohne Raum`),
+                        });
+                    }));
+                    return offen;
+                },
+                verlust() {
+                    const neu = this.zuordnungen();
+                    const schluessel = new Set(neu.map(z => z.schluessel));
+                    const raeume = new Set(neu.map(z => z.roomId));
+                    const zeilen = bestand.zuordnungen
+                        .filter(z => !schluessel.has(z.schluessel))
+                        .map(z => `${z.kurs} in ${z.raum}: ${z.plaetze === 1 ? '1 vergebener Sitzplatz' : z.plaetze + ' vergebene Sitzplätze'}`);
+                    Object.entries(bestand.aufsichten).forEach(([r, anzahl]) => {
+                        if (raeume.has(Number(r))) return;
+                        const name = roomLabels[r] || '?';
+                        zeilen.push(`${name}: ${anzahl === 1 ? '1 eingeteilte Aufsicht' : anzahl + ' eingeteilte Aufsichten'} (Raum wird nicht mehr gebraucht)`);
+                    });
+                    return zeilen;
+                },
+
                 // ---- Split-Hilfsmethoden ----
                 isSplit(dateId, courseId) {
                     return !!(this.splits[dateId]?.[courseId]?.length);
@@ -982,6 +1064,9 @@
                         container.appendChild(inp);
 
                         let aIdx = 0;
+                        // Über alle Räume des Termins fortzählen: Je Raum neu
+                        // begonnen, überschrieb der zweite Raum den ersten.
+                        let ntaIdx = 0;
                         Object.entries(rooms).forEach(([roomId, { courses, nta }]) => {
                             if (courses.size > 0) {
                                 const ri = document.createElement('input');
@@ -1005,7 +1090,6 @@
                                     if (!byCourse.has(courseId)) byCourse.set(courseId, []);
                                     byCourse.get(courseId).push(studentId);
                                 });
-                                let ntaIdx = 0;
                                 byCourse.forEach((sids, cid) => {
                                     const fields = [
                                         ['room_id', roomId],

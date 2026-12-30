@@ -191,6 +191,31 @@ class TimetableEntry extends Model
     }
 
     /**
+     * Schuljahr, dessen Stundenplan für ein Datum gilt: das des Datums, sonst
+     * — solange dafür keiner eingespielt ist — das neueste vorhandene.
+     */
+    public static function schuljahrMitPlan(\Carbon\CarbonInterface $date): string
+    {
+        $schoolYear = self::schoolYearForDate(\Carbon\Carbon::parse($date));
+
+        return self::where('school_year', $schoolYear)->exists()
+            ? $schoolYear
+            : self::getCurrentSchoolYear();
+    }
+
+    /** Bereitschaft („BER“): im Haus, aber ohne Unterricht. */
+    public function istBereitschaft(): bool
+    {
+        return $this->class_name === 'BER';
+    }
+
+    /** Unterricht der Q13 — an schriftlichen Prüfungstagen entfällt er. */
+    public function istQ13(): bool
+    {
+        return $this->class_name === 'Q13' || str_starts_with((string) $this->course_code, '2');
+    }
+
+    /**
      * Get all occupied time slots for a teacher
      */
     public static function getTeacherSchedule(string $teacherCode, string $schoolYear = '')

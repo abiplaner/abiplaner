@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\WrittenExamYearDate;
 use App\Models\WrittenExamAssignment;
+use App\Services\SchriftlicheRaumStatusService;
 use App\Models\StudentExam;
 use App\Models\Course;
 use App\Models\Room;
+use App\Models\Supervision;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -94,6 +96,8 @@ class WrittenExamDateController extends Controller
         $statsTotal            = 0;
         $statsWithRoom         = 0;
         $statsWithSeats        = 0;
+        $offeneKurseByDate     = []; // [dateId => offene Kurse], siehe SchriftlicheRaumStatusService
+        $raumStatus            = app(SchriftlicheRaumStatusService::class);
 
         if ($activeYear) {
             $yearDates = WrittenExamYearDate::with(['slot.subjects'])
@@ -146,16 +150,24 @@ class WrittenExamDateController extends Controller
                             continue;
                         }
                         $statsTotal++;
-                        $assignment = $assignmentsByDate->get($dateId, collect())
-                            ->firstWhere('course_id', $course->id);
-                        if ($assignment && $assignment->room_id) {
-                            $statsWithRoom++;
-                            if (($assignment->seat_assignments_count ?? 0) > 0) {
-                                $statsWithSeats++;
-                            }
+                        $mitPlatz = $assignmentsByDate->get($dateId, collect())
+                            ->where('course_id', $course->id)
+                            ->contains(fn ($a) => $a->room_id && ($a->seat_assignments_count ?? 0) > 0);
+                        if ($mitPlatz) {
+                            $statsWithSeats++;
                         }
                     }
                 }
+
+                $prueflinge = $raumStatus->prueflingeJeKurs();
+                foreach ($eligibleCoursesByDate as $dateId => $courses) {
+                    $offeneKurseByDate[$dateId] = $raumStatus->offeneKurse(
+                        $courses,
+                        $assignmentsByDate->get($dateId, collect()),
+                        $prueflinge
+                    );
+                }
+                $statsWithRoom = $statsTotal - collect($offeneKurseByDate)->sum(fn ($k) => $k->count());
             }
         }
 
@@ -168,6 +180,7 @@ class WrittenExamDateController extends Controller
             'assignmentsByDate',
             'eligibleCoursesByDate',
             'writtenCountByCourse',
+            'offeneKurseByDate',
             'statsTotal',
             'statsWithRoom',
             'statsWithSeats'
@@ -258,6 +271,11 @@ class WrittenExamDateController extends Controller
             $preselectedByDate[$date->id] = compact('rooms', 'courses', 'nta', 'splits', 'hvRooms', 'hvRoomCourses');
         }
 
+        // Was beim Ändern verloren ginge: vergebene Sitzplätze hängen an der
+        // einzelnen Zuordnung, Aufsichten am Raum. Die Maske rechnet damit live
+        // aus, ob und wovor sie warnen muss.
+        $bestand = $this->bestandDesTages($dateIds);
+
         // Räume mit Sitzplan-Vorlage
         $rooms = Room::where('room_type', 'exam')
             ->with(['seatingTemplateVariants.seatingTemplate.seats'])
@@ -289,7 +307,8 @@ class WrittenExamDateController extends Controller
             'preselectedByDate',
             'rooms',
             'roomOccupancy',
-            'foreignLanguageSubjectIds'
+            'foreignLanguageSubjectIds',
+            'bestand'
         ));
     }
 
@@ -332,20 +351,13 @@ class WrittenExamDateController extends Controller
             // Fingerprint: eindeutiger Schlüssel pro Assignment-Kombination
             // Sitzpläne hängen an der Assignment-ID – nur wirklich geänderte Assignments
             // löschen/anlegen, unveränderte bleiben unangetastet (Sitzpläne bleiben erhalten).
-            $fingerprint = static function (
-                int $dateId, int $courseId, int $roomId,
-                bool $isHv, ?string $splitLabel, ?array $studentIds
-            ): string {
-                $sids = $studentIds ?? [];
-                sort($sids);
-                return $dateId . '|' . $courseId . '|' . $roomId
-                    . '|' . ($isHv ? '1' : '0')
-                    . '|' . ($splitLabel ?? '')
-                    . '|' . implode(',', $sids);
-            };
+            $fingerprint = self::fingerabdruck(...);
 
             // Bestehende Assignments laden
-            $existingAssignments = WrittenExamAssignment::whereIn('written_exam_year_date_id', $yearDates)->get();
+            $existingAssignments = WrittenExamAssignment::whereIn('written_exam_year_date_id', $yearDates)
+                ->with('room:id,room_number')
+                ->withCount('seatAssignments')
+                ->get();
 
             /** @var array<string, WrittenExamAssignment> $existingMap */
             $existingMap = [];
@@ -423,23 +435,50 @@ class WrittenExamDateController extends Controller
                 }
             }
 
-            // Assignments entfernen, die nicht mehr im neuen Set enthalten sind
-            // (inkl. deren Sitzpläne via Cascade)
-            $deleted = 0;
-            foreach ($existingMap as $fp => $existing) {
-                if (!isset($newMap[$fp])) {
-                    $existing->delete();
-                    $deleted++;
+            // Zuerst die wirklich neuen Assignments anlegen (bestehende
+            // unverändert lassen) — die Aufsichten eines Raums brauchen gleich
+            // eine Zuordnung, an die sie umziehen können.
+            $created = 0;
+            $bleibende = []; // [roomId => WrittenExamAssignment]
+            foreach ($newMap as $fp => $data) {
+                if (isset($existingMap[$fp])) {
+                    $bleibende[(int) $data['room_id']] ??= $existingMap[$fp];
+                    continue;
                 }
+                $vorher = $existingAssignments->firstWhere('room_id', (int) $data['room_id']);
+                if ($vorher) {
+                    // Raster und Zahl der Aufsichten gelten je Raum.
+                    $data['written_exam_supervision_grid_id'] = $vorher->written_exam_supervision_grid_id;
+                    $data['required_supervisors'] = $vorher->required_supervisors ?? 2;
+                }
+                $neu = WrittenExamAssignment::create($data);
+                $bleibende[(int) $data['room_id']] ??= $neu;
+                $created++;
             }
 
-            // Nur wirklich neue Assignments anlegen (bestehende unverändert lassen)
-            $created = 0;
-            foreach ($newMap as $fp => $data) {
-                if (!isset($existingMap[$fp])) {
-                    WrittenExamAssignment::create($data);
-                    $created++;
+            // Assignments entfernen, die nicht mehr im neuen Set enthalten sind
+            // (inkl. deren Sitzpläne via Cascade). Aufsichten gelten für den
+            // Raum: Bleibt er belegt, ziehen sie an eine andere Zuordnung um.
+            $deleted = 0;
+            $verlorenePlaetze = 0;
+            $verloreneAufsichten = 0;
+            foreach ($existingMap as $fp => $existing) {
+                if (isset($newMap[$fp])) {
+                    continue;
                 }
+                $aufsichten = Supervision::where('written_exam_assignment_id', $existing->id);
+                $ziel = $bleibende[(int) $existing->room_id] ?? null;
+                if ($ziel) {
+                    $aufsichten->update([
+                        'written_exam_assignment_id' => $ziel->id,
+                        'written_exam_year_date_id' => $ziel->written_exam_year_date_id,
+                    ]);
+                } else {
+                    $verloreneAufsichten += $aufsichten->count();
+                }
+                $verlorenePlaetze += (int) $existing->seat_assignments_count;
+                $existing->delete();
+                $deleted++;
             }
 
             DB::commit();
@@ -448,6 +487,12 @@ class WrittenExamDateController extends Controller
             $msg = ($created === 0 && $deleted === 0)
                 ? 'Keine Änderungen – Zuordnungen für den ' . $dayFormatted . ' unverändert gespeichert.'
                 : $created . ' neu, ' . $deleted . ' entfernt – Zuordnungen für den ' . $dayFormatted . ' gespeichert.';
+            if ($verlorenePlaetze > 0) {
+                $msg .= ' ' . ($verlorenePlaetze === 1 ? '1 Sitzplatz ist' : $verlorenePlaetze . ' Sitzplätze sind') . ' neu zu vergeben.';
+            }
+            if ($verloreneAufsichten > 0) {
+                $msg .= ' ' . ($verloreneAufsichten === 1 ? '1 Aufsicht ist' : $verloreneAufsichten . ' Aufsichten sind') . ' mit dem Raum entfallen.';
+            }
 
             return redirect()
                 ->route('written-exams.dates.index')
@@ -493,9 +538,11 @@ class WrittenExamDateController extends Controller
                 ->orderBy('course_code')
                 ->get();
 
-            $assignedCourseIds = $assignments->pluck('course_id')->unique();
-            $missingCourses    = $relevantCourses->filter(
-                fn($c) => !$assignedCourseIds->contains($c->id)
+            $raumStatus     = app(SchriftlicheRaumStatusService::class);
+            $missingCourses = $raumStatus->offeneKurse(
+                $relevantCourses,
+                $assignments,
+                $raumStatus->prueflingeJeKurs()
             );
         }
 
@@ -506,5 +553,62 @@ class WrittenExamDateController extends Controller
             ->with('assignmentsByRoom', $assignmentsByRoom)
             ->with('relevantCourses', $relevantCourses)
             ->with('missingCourses', $missingCourses);
+    }
+
+    /**
+     * Eindeutiger Schlüssel einer Zuordnung. Die Maske bildet denselben
+     * Schlüssel im Browser nach (day-assign, zuordnungsSchluessel()).
+     *
+     * @param array<int, int|string>|null $studentIds
+     */
+    private static function fingerabdruck(
+        int $dateId,
+        int $courseId,
+        int $roomId,
+        bool $isHv,
+        ?string $splitLabel,
+        ?array $studentIds
+    ): string {
+        $sids = array_map('intval', $studentIds ?? []);
+        sort($sids);
+
+        return $dateId . '|' . $courseId . '|' . $roomId
+            . '|' . ($isHv ? '1' : '0')
+            . '|' . ($splitLabel ?? '')
+            . '|' . implode(',', $sids);
+    }
+
+    /**
+     * @param \Illuminate\Support\Collection<int, int> $dateIds
+     * @return array{zuordnungen: list<array{schluessel: string, kurs: string, raum: string, plaetze: int}>, aufsichten: array<int, int>}
+     */
+    private function bestandDesTages(\Illuminate\Support\Collection $dateIds): array
+    {
+        $zuordnungen = WrittenExamAssignment::whereIn('written_exam_year_date_id', $dateIds)
+            ->with(['room:id,room_number', 'course:id,course_code'])
+            ->withCount(['seatAssignments', 'supervisions'])
+            ->get();
+
+        return [
+            'zuordnungen' => array_values($zuordnungen
+                ->filter(fn ($a) => $a->seat_assignments_count > 0)
+                ->map(fn ($a) => [
+                    'schluessel' => self::fingerabdruck(
+                        (int) $a->written_exam_year_date_id,
+                        (int) $a->course_id,
+                        (int) $a->room_id,
+                        (bool) $a->is_hoerverstaendnis,
+                        $a->split_label,
+                        $a->student_ids
+                    ),
+                    'kurs' => ($a->split_label ?: ($a->course->course_code ?? '?')) . ($a->is_hoerverstaendnis ? ' (HV)' : ''),
+                    'raum' => Room::mitWort($a->room?->room_number),
+                    'plaetze' => (int) $a->seat_assignments_count,
+                ])->all()),
+            'aufsichten' => $zuordnungen->groupBy('room_id')
+                ->map(fn ($gruppe) => (int) $gruppe->sum('supervisions_count'))
+                ->filter()
+                ->all(),
+        ];
     }
 }

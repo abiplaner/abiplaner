@@ -28,43 +28,82 @@ für die langen Prüfungen, eines für die kurzen. Ein Raster lässt sich kopier
 samt aller Slots. Das Standard-Raster ist nicht löschbar, ein Raster mit Slots
 ebenfalls nicht.
 
-## Die Deckungsprüfung
+## Die Übersicht
 
-Auf der Planungsseite steht ein farbiger Hinweis:
+*Abitur → Aufsichten* zeigt die Prüfungstage des gewählten Abiturjahrs nach
+Datum, mit der Zahl der Räume und dem Stand: **12 von 28** heißt, 12 der 28
+nötigen Raumaufsichten sind besetzt. **Planen** öffnet den Tag. Hat ein Tag noch
+keine Räume, führt der Verweis zur Raumzuordnung.
 
-- **grün** — die Zeitslots decken die Prüfungszeit ab.
+## Decken die Zeitslots die Prüfung ab?
+
+Reichen die Zeitslots nicht, steht auf der Planungsseite eine Meldung:
+
 - **gelb** — die Verlängerung durch Nachteilsausgleich ist nicht abgedeckt; die
   nötige Endzeit wird genannt.
 - **rot** — die Prüfungszeit selbst ist nicht abgedeckt.
 
-Geprüft werden die Slots der tatsächlich verwendeten Raster plus des
-Standard-Rasters.
-
 ## Positionen
 
 **Gangaufsicht** und **Reserve (Lehrerzimmer)** gibt es immer. Zusätzliche
-Positionen legen Sie je Termin an — etwa „2. Gangaufsicht" oder „Eingang Süd",
+Positionen legen Sie über **Raster und Positionen** je Termin an — etwa „2. Gangaufsicht" oder „Eingang Süd",
 mit eigener Farbe. **Löschen Sie eine Position, verschwinden auch die dort
 eingeteilten Aufsichten.**
 
-## Einteilen
+## Einteilen, ersetzen, entfernen
 
-Über ein Kürzel-Feld. Die Vorschlagsliste ist gruppiert und stellt nach oben,
-wer gerade Freistunde hat:
+Jeder offene Platz hat ein Auswahlfeld, je Raum zwei; die Zahl ändern Sie links
+beim Raum unter **Aufsichten**. In grauen Feldern wird in diesem Raum nicht
+geprüft, dort ist niemand nötig.
 
-Q13 Unterricht · Freistunde (vorher Unterricht) · Freistunde · Anderer
+Wer eingeteilt ist, steht mit Namen da. **Ersetzen** tauscht die Lehrkraft in
+einem Schritt, **Entfernen** macht den Platz wieder frei. Über **weitere** teilen
+Sie eine zusätzliche Aufsicht ein.
+
+Die Auswahlliste ist nach Stundenplan gruppiert:
+
+Q13-Unterricht entfällt · Frei und schon im Haus · Freistunde · Hat anderen
 Unterricht · Studienreferendare · Ohne Amtsbezeichnung
 
-**Eine Lehrkraft kann im selben Zeitslot nicht zweimal eingeteilt werden**, auch
-nicht in verschiedenen Räumen — die Anwendung weist das ab.
+Abwesende und zur selben Zeit schon eingeteilte Lehrkräfte stehen nicht darin.
+**Eine Lehrkraft kann nicht zur selben Uhrzeit zweimal eingeteilt werden**, auch
+nicht in verschiedenen Räumen oder Rastern.
 
 ## Automatisch verteilen
 
-Erzeugt eine Aufsicht je Belegung (die Zahl ist je Raum von 1 bis 10 änderbar)
-und **eine Gangaufsicht je angefangene drei Räume**, mindestens eine. Verteilt
-wird nach bisheriger Last; wer an dem Tag abwesend ist, bleibt außen vor.
-Reichen die Lehrkräfte nicht, bricht die Verteilung ab und nennt Bedarf und
-Bestand.
+Der Knopf **Automatisch verteilen** füllt die offenen Plätze eines Tages.
+Eingeteilte Aufsichten bleiben, wie sie sind.
+
+1. Ankreuzen, was verteilt wird: Räume, Gangaufsicht, zusätzliche Positionen,
+   Reserve.
+2. **Vorschlag berechnen**. Die Namen erscheinen gestrichelt umrandet im Plan,
+   gespeichert ist noch nichts. Bleibt ein Platz offen, steht der Grund dabei.
+3. **Übernehmen** oder **Verwerfen**.
+
+**Verteilung rückgängig** nimmt danach alles zurück, was in diesem Schritt
+eingetragen wurde. Von Hand eingeteilte oder ersetzte Aufsichten bleiben.
+
+So wird ausgewählt:
+
+- **Nicht eingeteilt** wird, wer abwesend ist, zur selben Zeit schon eine Aufsicht
+  oder ein Kolloquium hat, seine Höchstzahl an Aufsichten für den Tag erreicht
+  hat oder nicht für Aufsichten vorgesehen ist.
+- Wer **anderen Unterricht** hat, bleibt außen vor. Auf Wunsch wird er als
+  letzter Ausweg eingeteilt; dann ist eine Vertretung nötig. Unterricht der Q13
+  zählt nicht, er entfällt am Prüfungstag.
+- **Referendare und Lehrkräfte ohne Amtsbezeichnung** kommen nur zum Zug, wenn
+  sonst niemand frei ist.
+- Unter den übrigen kommt zuerst, wer im schriftlichen Abitur bisher am
+  **wenigsten Aufsichtszeit** hat, gemessen an der Stundenzahl. Teilzeitkräfte
+  bekommen also weniger.
+- Wer an dem Wochentag **frei** hat, wird möglichst geschont.
+- Wird es eng, bekommt erst jeder Raum eine Aufsicht, dann die zweite, dann Gang,
+  zusätzliche Positionen und zuletzt die Reserve.
+
+## Alle Aufsichten eines Tages löschen
+
+Unter **Raster und Positionen**. Das betrifft auch die von Hand eingeteilten und
+lässt sich nicht rückgängig machen.
 
 ## Ausdrucke
 
