@@ -324,7 +324,10 @@ class ExterneImKolloquiumTest extends TenantTestCase
         $this->pruefung->update(['exam_type' => 'written', 'assessor_id' => null, 'examiner_id' => null]);
         $this->assertSame(array_map(fn ($n) => $n + 1, $vorher), array_map(fn ($l) => $schriftlich($l)[1], $listen));
         $this->get(route('written-exams.forms.index'))->assertOk()->assertSee('extern G');
-        foreach (['courses.export-combined-pdf', 'courses.export-combined-excel', 'written-exams.forms.fachausschuesse.pdf', 'kolloquium.forms.fachausschuesse.pdf'] as $liste) {
+        // Die Schriften für TCPDF baut erst ein Composer-Skript, das der CI-Job auslässt.
+        $tcpdf = is_file(base_path('vendor/tecnickcom/tc-lib-pdf-font/target/fonts/core/helvetica.json'))
+            ? ['written-exams.forms.fachausschuesse.pdf', 'kolloquium.forms.fachausschuesse.pdf'] : [];
+        foreach (['courses.export-combined-pdf', 'courses.export-combined-excel', ...$tcpdf] as $liste) {
             $this->get(route($liste))->assertOk();
         }
     }
