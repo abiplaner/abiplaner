@@ -65,6 +65,7 @@
 <body>
 
 @php
+if (!function_exists('buildSeatTdAll')) {
 function buildSeatTdAll($cell, $seatNumbers) {
     $seat = $cell['seat'];
     $asgn = $cell['assignment'];
@@ -94,6 +95,7 @@ function buildSeatTdAll($cell, $seatNumbers) {
     }
     $body = '<div class="seat-nr">Platz ' . $seatNum . '</div><span style="color:#bbb;">frei</span>';
     return ['cls' => 'available', 'body' => $body];
+}
 }
 @endphp
 
@@ -149,7 +151,7 @@ function buildSeatTdAll($cell, $seatNumbers) {
     $guestCount   = $assignments->sum(fn($a) => $a->seatAssignments->filter(fn($sa) => $sa->istGast())->count());
 @endphp
 
-@if($pageIndex > 0)
+@if(!$loop->first)
 <div class="page-break"></div>
 @endif
 
@@ -231,9 +233,11 @@ function buildSeatTdAll($cell, $seatNumbers) {
 
 @endforeach
 
+@if($letztePortion)
 <div style="text-align:center; font-size:6pt; color:#aaa; margin-top:10px; border-top:1px solid #ddd; padding-top:4px;">
     Exportiert am {{ now()->locale('de')->translatedFormat('d.m.Y H:i') }} Uhr &nbsp;&middot;&nbsp; {{ $examYear }}
 </div>
+@endif
 
 </body>
 </html>

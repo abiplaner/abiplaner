@@ -56,6 +56,10 @@ Jeder offene Platz hat ein Auswahlfeld, je Raum zwei; die Zahl ändern Sie links
 beim Raum unter **Aufsichten**. In grauen Feldern wird in diesem Raum nicht
 geprüft, dort ist niemand nötig.
 
+Zeiten, in denen an diesem Tag gar nicht geprüft wird, sind ausgeblendet, auch in
+den Ausdrucken. **Weitere Zeiten anzeigen** blendet sie ein, falls Sie dort doch
+jemanden brauchen. Sobald jemand eingeteilt ist, bleibt die Zeit sichtbar.
+
 Wer eingeteilt ist, steht mit Namen da. **Ersetzen** tauscht die Lehrkraft in
 einem Schritt, **Entfernen** macht den Platz wieder frei. Über **weitere** teilen
 Sie eine zusätzliche Aufsicht ein.
@@ -100,10 +104,11 @@ So wird ausgewählt:
 - Wird es eng, bekommt erst jeder Raum eine Aufsicht, dann die zweite, dann Gang,
   zusätzliche Positionen und zuletzt die Reserve.
 
-## Alle Aufsichten eines Tages löschen
+## Von vorn beginnen
 
-Unter **Raster und Positionen**. Das betrifft auch die von Hand eingeteilten und
-lässt sich nicht rückgängig machen.
+**Alle entfernen** nimmt sämtliche Aufsichten des Tages heraus, auch die von Hand
+eingeteilten. **Entfernen rückgängig** holt sie zurück. Das geht, bis Sie wieder
+jemanden einteilen oder sich abmelden.
 
 ## Ausdrucke
 

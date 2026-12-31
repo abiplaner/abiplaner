@@ -26,10 +26,26 @@
                             title="Verteilung vom {{ $letzteVerteilung['zeitpunkt'] }} Uhr">Verteilung rückgängig ({{ $letzteVerteilung['anzahl'] }})</button>
                 </form>
             @endif
+            @if($entfernt > 0 && !$vorschlag)
+                <form method="POST" action="{{ route('written-exams.supervisions.entfernte-zurueckholen', $writtenExamYearDate) }}">
+                    @csrf
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-sm bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200">Entfernen rückgängig ({{ $entfernt }})</button>
+                </form>
+            @endif
+            @if($eingeteilt > 0 && !$vorschlag)
+                <form method="POST" action="{{ route('written-exams.supervisions.clear', $writtenExamYearDate) }}"
+                      data-confirm="{{ $eingeteilt === 1 ? 'Die eine Aufsicht dieses Tages entfernen?' : 'Alle ' . $eingeteilt . ' Aufsichten dieses Tages entfernen, auch die von Hand eingeteilten?' }}">
+                    @csrf @method('DELETE')
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-sm bg-gray-100 hover:bg-red-100 dark:bg-gray-700 dark:hover:bg-red-900/40 text-red-700 dark:text-red-300">Alle entfernen</button>
+                </form>
+            @endif
             <button type="button" @click="einrichten = !einrichten" :aria-expanded="einrichten"
                     class="px-3 py-1.5 rounded-lg text-sm bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200">Raster und Positionen</button>
             @if(!$vorschlag)
-                <button type="button" @click="verteilen = !verteilen" :aria-expanded="verteilen" @disabled($offenGesamt === 0)
+                @if($offenGesamt === 0)
+                    <span id="nichts-offen" class="text-xs text-gray-500 dark:text-gray-400">Alle Plätze sind besetzt.</span>
+                @endif
+                <button type="button" @if($offenGesamt === 0) aria-describedby="nichts-offen" @endif @click="verteilen = !verteilen" :aria-expanded="verteilen" @disabled($offenGesamt === 0)
                         class="px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white">Automatisch verteilen</button>
             @endif
         </div>
@@ -107,14 +123,6 @@
                 </details>
             @endif
         </div>
-    @endif
-    @if($plaetze->sum('ist') > 0 && !$vorschlag)
-        <form x-show="einrichten" x-cloak method="POST" action="{{ route('written-exams.supervisions.clear', $writtenExamYearDate) }}"
-              data-confirm="Wirklich alle Aufsichten dieses Tages löschen, auch die von Hand eingeteilten? Das lässt sich nicht rückgängig machen."
-              class="px-4 py-2 border-t dark:border-gray-700 text-right">
-            @csrf @method('DELETE')
-            <button type="submit" class="text-xs text-red-700 dark:text-red-300 hover:underline">Alle Aufsichten dieses Tages löschen</button>
-        </form>
     @endif
     @endarchive
 </div>

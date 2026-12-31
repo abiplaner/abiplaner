@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PdfInPortionen;
 use App\Models\WrittenExamYearDate;
 use App\Models\WrittenExamAssignment;
 use Illuminate\Http\Request;
@@ -1126,7 +1127,8 @@ class ExportController extends Controller
                 ->get()
                 ->groupBy('central_supervision_type_id');
 
-            $timeSlots = \App\Models\WrittenExamSupervisionTimeSlot::with('grid')->orderBy('slot_number')->get();
+            $ruhend = app(\App\Services\AufsichtsplanService::class)->ruhendeSlots($writtenExamYearDate->exam_date);
+            $timeSlots = \App\Models\WrittenExamSupervisionTimeSlot::with('grid')->whereNotIn('id', $ruhend)->orderBy('slot_number')->get();
 
             $grids = \App\Models\WrittenExamSupervisionGrid::orderByDesc('is_default')->orderBy('name')->get();
             $defaultGridId = ($grids->firstWhere('is_default', true) ?? $grids->first())?->id;
@@ -1351,6 +1353,7 @@ class ExportController extends Controller
                 'teacherCategoryMaps'  => $teacherCategoryMaps,
                 'subjectString'        => $subjectStr,
                 'timeRange'            => $timeRange,
+                'ruhend'               => app(\App\Services\AufsichtsplanService::class)->ruhendeSlots(\Carbon\Carbon::parse($dayString)),
             ];
         }
 
@@ -1504,12 +1507,11 @@ class ExportController extends Controller
             $school     = \App\Models\School::find(auth()->user()->school_id);
             $schoolName = $school !== null ? $school->name : '';
 
-            $pdf = Pdf::loadView('exports.teacher-supervision-list', compact(
-                'teacherRows', 'schoolName'
-            ))->setPaper('a4', 'portrait');
+            $pdf = PdfInPortionen::erzeugen('exports.teacher-supervision-list', 'teacherRows', $teacherRows, compact('schoolName'), 40);
 
             $filename = 'Aufsichtsliste_Lehrkraefte_' . now()->format('Y-m-d') . '.pdf';
-            return $pdf->download($filename);
+
+            return PdfInPortionen::download($pdf, $filename);
 
         } catch (\Exception $e) {
             Log::error('Fehler beim PDF-Export der Lehrkräfte-Aufsichtsliste', ['error' => $e->getMessage()]);
@@ -1624,11 +1626,11 @@ class ExportController extends Controller
                 return redirect()->back()->with('error', 'Keine Räume mit Aufsichten gefunden.');
             }
 
-            $pdf = Pdf::loadView('exports.supervision-signature-sheets', compact('pages', 'schoolName'))
-                ->setPaper('a4', 'portrait');
+            $pdf = PdfInPortionen::erzeugen('exports.supervision-signature-sheets', 'pages', $pages, compact('schoolName'));
 
             $filename = 'Aufsicht_Unterschriftsboegen_' . now()->format('Y-m-d') . '.pdf';
-            return $pdf->download($filename);
+
+            return PdfInPortionen::download($pdf, $filename);
 
         } catch (\Exception $e) {
             Log::error('Fehler beim Export der Unterschriftsbögen', ['error' => $e->getMessage()]);
@@ -1725,10 +1727,9 @@ class ExportController extends Controller
             })->values()->all();
 
             $examYear = $yearDates->first()->exam_year;
-            $pdf      = Pdf::loadView('exports.all-rooms-seating-plans', compact('pages', 'examYear'))
-                ->setPaper('a4', 'portrait');
+            $pdf      = PdfInPortionen::erzeugen('exports.all-rooms-seating-plans', 'pages', $pages, compact('examYear'));
 
-            return $pdf->download('Sitzplaene_' . $examDate->format('Y-m-d') . '.pdf');
+            return PdfInPortionen::download($pdf, 'Sitzplaene_' . $examDate->format('Y-m-d') . '.pdf');
 
         } catch (\Exception $e) {
             Log::error('Fehler beim Export der Tages-Sitzpläne', ['day' => $day, 'error' => $e->getMessage()]);
@@ -1966,12 +1967,11 @@ class ExportController extends Controller
                 return $date . '_' . $code;
             })->values()->all();
 
-            $orientation = 'portrait'; // pro Seite individuell im View gesetzt
-            $pdf = Pdf::loadView('exports.all-rooms-seating-plans', compact('pages', 'examYear'))
-                ->setPaper('a4', 'portrait');
+            $pdf = PdfInPortionen::erzeugen('exports.all-rooms-seating-plans', 'pages', $pages, compact('examYear'));
 
             $filename = 'Sitzplaene_Alle_Raeume_' . $examYear . '_' . now()->format('Y-m-d') . '.pdf';
-            return $pdf->download($filename);
+
+            return PdfInPortionen::download($pdf, $filename);
 
         } catch (\Exception $e) {
             Log::error('Fehler beim Gesamt-Sitzplan-Export', ['error' => $e->getMessage()]);

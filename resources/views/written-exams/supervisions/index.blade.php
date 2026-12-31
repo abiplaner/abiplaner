@@ -5,7 +5,7 @@
                 Aufsichten – Schriftliche Prüfungen {{ $jahr }}
             </h2>
             <div class="flex items-center gap-2">
-                <a href="{{ route('written-exams.exports.supervisions-signature-sheets-pdf') }}"
+                <a href="{{ route('written-exams.exports.supervisions-signature-sheets-pdf') }}" data-pdf-stand
                    target="_blank"
                    class="inline-flex items-center px-4 py-2 bg-purple-100 hover:bg-purple-200 dark:bg-purple-900/30 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-sm font-medium rounded-lg transition-colors shadow-sm">
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -13,7 +13,7 @@
                     </svg>
                     PDF Unterschriftsbögen
                 </a>
-                <a href="{{ route('written-exams.exports.supervisions-overview-pdf') }}"
+                <a href="{{ route('written-exams.exports.supervisions-overview-pdf') }}" data-pdf-stand
                    target="_blank"
                    class="inline-flex items-center px-4 py-2 bg-red-100 hover:bg-red-200 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 text-sm font-medium rounded-lg transition-colors shadow-sm">
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -28,7 +28,7 @@
                     </svg>
                     Excel Gesamtplan
                 </a>
-                <a href="{{ route('written-exams.exports.supervisions-teacher-list-pdf') }}"
+                <a href="{{ route('written-exams.exports.supervisions-teacher-list-pdf') }}" data-pdf-stand
                    target="_blank"
                    class="inline-flex items-center px-4 py-2 bg-orange-100 hover:bg-orange-200 dark:bg-orange-900/30 dark:hover:bg-orange-900/50 text-orange-700 dark:text-orange-300 text-sm font-medium rounded-lg transition-colors shadow-sm">
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">

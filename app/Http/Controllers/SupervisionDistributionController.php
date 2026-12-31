@@ -15,7 +15,6 @@ use App\Services\CurrentExamPeriodService;
 use App\Services\SupervisionDistributionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class SupervisionDistributionController extends Controller
@@ -155,12 +154,14 @@ class SupervisionDistributionController extends Controller
             ->sortBy('slot.start_time')
             ->values();
 
-        // Früheste Startzeit / späteste Endzeit aus allen Slots des Tages
-        $examStartTime = $yearDatesWithSlots
+        // Früheste Startzeit / späteste Endzeit der Fächer, die geprüft werden
+        $geprueft = $this->plan->geprueft($yearDatesWithSlots);
+        $geprueft = $geprueft->isEmpty() ? $yearDatesWithSlots : $geprueft;
+        $examStartTime = $geprueft
             ->map(fn($yd) => \Carbon\Carbon::parse($yd->slot->start_time))
             ->sort()->first() ?? \Carbon\Carbon::parse('08:00');
 
-        $examEndTime = $yearDatesWithSlots
+        $examEndTime = $geprueft
             ->map(fn($yd) => \Carbon\Carbon::parse($yd->slot->end_time))
             ->sort()->last() ?? \Carbon\Carbon::parse('12:00');
 
@@ -184,9 +185,11 @@ class SupervisionDistributionController extends Controller
             }
         }
 
+        $maxNtaPercent = max($maxNtaPercent, $this->plan->externerZuschlag($dateIds));
+
         // Späteste Endzeit MIT NTA
         $examEndTimeWithMaxNta = $maxNtaPercent > 0
-            ? $yearDatesWithSlots
+            ? $geprueft
                 ->map(fn($yd) => $yd->slot->getEndTimeWithNta($maxNtaPercent))
                 ->sort()->last() ?? $examEndTime
             : $examEndTime;
@@ -196,12 +199,18 @@ class SupervisionDistributionController extends Controller
         $raumstand = $this->plan->raumstand($plaetze);
         $letzteVerteilung = $this->verteilung->letzte($tag);
         $vorschlag = $this->gemerkterVorschlag($tag);
+        $ruhend = $this->plan->ruhendeSlots($tag, $plaetze->values());
+        $eingeteilt = $this->anzahlAufsichten($tag);
+        $entfernt = $eingeteilt === 0 ? count($this->entfernteAufsichten($tag)) : 0;
 
         return view('written-exams.supervisions.plan', compact(
             'plaetze',
             'raumstand',
             'letzteVerteilung',
             'vorschlag',
+            'ruhend',
+            'eingeteilt',
+            'entfernt',
             'writtenExamYearDate',
             'assignments',
             'assignmentsByRoom',
@@ -468,32 +477,67 @@ class SupervisionDistributionController extends Controller
     }
 
     /**
-     * Clear all supervisions for an exam date.
+     * Entfernt alle Aufsichten des Tages. Bis zur Abmeldung lassen sie sich
+     * zurückholen, solange der Tag leer bleibt.
      */
-    public function clear(WrittenExamYearDate $writtenExamYearDate)
+    public function clear(WrittenExamYearDate $writtenExamYearDate): RedirectResponse
     {
-        $this->authorize('delete', \App\Models\Supervision::class);
+        $this->authorize('delete', Supervision::class);
 
-        $schoolId = auth()->user()->school_id;
+        $tag = AufsichtsplanService::tagAus($writtenExamYearDate);
+        $zeilen = $this->verteilung->alleEntfernen($tag);
+        $ziel = redirect()->route('written-exams.supervisions.plan', $writtenExamYearDate);
 
-        try {
-        $dateIds = WrittenExamYearDate::whereDate('exam_date', $writtenExamYearDate->exam_date)->pluck('id');
-        $assignmentIds = WrittenExamAssignment::whereIn('written_exam_year_date_id', $dateIds)->pluck('id');
-        
-        $deletedCount = Supervision::whereIn('written_exam_year_date_id', $dateIds)
-            ->orWhereIn('written_exam_assignment_id', $assignmentIds)
-            ->delete();
-
-        return redirect()->back()->with('success', "{$deletedCount} Aufsichten für diesen Tag wurden gelöscht.");
-    } catch (\Exception $e) {
-        Log::error('Fehler beim Löschen der Aufsichten', [
-            'exam_date_id' => $writtenExamYearDate->id,
-            'school_id' => $schoolId,
-            'error' => $e->getMessage(),
-            'user_id' => auth()->id()
-        ]);
-        return redirect()->back()->with('error', 'Fehler beim Löschen der Aufsichten: ' . $e->getMessage());
+        if ($zeilen === []) {
+            return $ziel->with('error', 'An diesem Tag ist niemand eingeteilt.');
         }
+
+        session()->forget(self::VORSCHLAG);
+        session([self::ENTFERNT => ['tag' => $tag->format('Y-m-d'), 'zeilen' => $zeilen]]);
+
+        return $ziel->with('success', count($zeilen) === 1 ? '1 Aufsicht entfernt.' : count($zeilen) . ' Aufsichten entfernt.');
+    }
+
+    /** Holt die zuletzt mit clear() entfernten Aufsichten zurück. */
+    public function entfernteZurueckholen(WrittenExamYearDate $writtenExamYearDate): RedirectResponse
+    {
+        $this->authorize('create', Supervision::class);
+
+        $tag = AufsichtsplanService::tagAus($writtenExamYearDate);
+        $zeilen = $this->entfernteAufsichten($tag);
+        $ziel = redirect()->route('written-exams.supervisions.plan', $writtenExamYearDate);
+
+        if ($zeilen === []) {
+            return $ziel->with('error', 'Es gibt nichts mehr zurückzuholen.');
+        }
+        if ($this->anzahlAufsichten($tag) > 0) {
+            return $ziel->with('error', 'An diesem Tag ist inzwischen wieder jemand eingeteilt. Es wurde nichts geändert.');
+        }
+
+        $ergebnis = $this->verteilung->alleZurueckholen($tag, $zeilen);
+        session()->forget([self::ENTFERNT, self::VORSCHLAG]);
+
+        $text = $ergebnis['gespeichert'] === 1 ? '1 Aufsicht ist wieder da.' : $ergebnis['gespeichert'] . ' Aufsichten sind wieder da.';
+        if ($ergebnis['uebergangen'] > 0) {
+            $text .= ' ' . $ergebnis['uebergangen'] . ' nicht, weil sich inzwischen etwas geändert hat.';
+        }
+
+        return $ziel->with($ergebnis['gespeichert'] > 0 ? 'success' : 'error', $text);
+    }
+
+    private const ENTFERNT = 'aufsichten_entfernt';
+
+    /** @return list<array<string, mixed>> */
+    private function entfernteAufsichten(\Carbon\CarbonInterface $tag): array
+    {
+        $entfernt = session(self::ENTFERNT);
+
+        return is_array($entfernt) && ($entfernt['tag'] ?? null) === $tag->format('Y-m-d') ? $entfernt['zeilen'] : [];
+    }
+
+    private function anzahlAufsichten(\Carbon\CarbonInterface $tag): int
+    {
+        return Supervision::whereIn('written_exam_year_date_id', $this->plan->termine($tag)->pluck('id'))->count();
     }
 
     private const VORSCHLAG = 'aufsichtsvorschlag';

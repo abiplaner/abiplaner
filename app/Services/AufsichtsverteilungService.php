@@ -6,6 +6,9 @@ use App\Models\Supervision;
 use App\Models\Teacher;
 use App\Models\TeacherUnavailability;
 use App\Models\TimetableEntry;
+use App\Models\WrittenExamAssignment;
+use App\Models\WrittenExamCentralSupervisionType;
+use App\Models\WrittenExamSupervisionTimeSlot;
 use App\Models\WrittenExamYearDate;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -249,6 +252,67 @@ class AufsichtsverteilungService
         return Supervision::whereIn('written_exam_year_date_id', $this->plan->termine($tag)->pluck('id'))
             ->where('verteilung_id', $verteilung)
             ->delete();
+    }
+
+    /**
+     * Nimmt alle Aufsichten des Tages heraus, auch die von Hand eingeteilten.
+     *
+     * @return list<array<string, mixed>> die gelöschten Zeilen, für alleZurueckholen()
+     */
+    public function alleEntfernen(CarbonInterface $tag): array
+    {
+        return DB::transaction(function () use ($tag) {
+            $aufsichten = Supervision::whereIn('written_exam_year_date_id', $this->plan->termine($tag)->pluck('id'))
+                ->orderBy('id')
+                ->get();
+            Supervision::whereKey($aufsichten->modelKeys())->delete();
+
+            return array_values($aufsichten->map(fn (Supervision $a) => collect($a->getAttributes())->except('id')->all())->all());
+        });
+    }
+
+    /**
+     * Setzt die Zeilen aus alleEntfernen() wieder ein. Übergangen wird, was es
+     * nicht mehr gibt (Lehrkraft, Raumzuordnung, Zeitslot, Position) oder wer
+     * inzwischen anders gebunden ist.
+     *
+     * @param  list<array<string, mixed>>  $zeilen
+     * @return array{gespeichert: int, uebergangen: int}
+     */
+    public function alleZurueckholen(CarbonInterface $tag, array $zeilen): array
+    {
+        return DB::transaction(function () use ($tag, $zeilen) {
+            $termine = $this->plan->termine($tag)->pluck('id')->all();
+            $gibtEs = fn (string $modell, string $spalte): array => $modell::whereKey(array_filter(array_column($zeilen, $spalte)))->pluck('id')->all();
+            $vorhanden = [
+                'teacher_id' => $gibtEs(Teacher::class, 'teacher_id'),
+                'written_exam_assignment_id' => $gibtEs(WrittenExamAssignment::class, 'written_exam_assignment_id'),
+                'central_supervision_type_id' => $gibtEs(WrittenExamCentralSupervisionType::class, 'central_supervision_type_id'),
+            ];
+            $slots = WrittenExamSupervisionTimeSlot::all()->keyBy('id');
+            $belegt = $this->plan->belegung($tag);
+            $gespeichert = 0;
+
+            foreach ($zeilen as $zeile) {
+                $slotId = $zeile['written_exam_supervision_time_slot_id'];
+                $slot = $slotId !== null ? $slots->get($slotId) : null;
+                $fehlt = collect($vorhanden)->contains(fn ($ids, $spalte) => $zeile[$spalte] !== null && !in_array($zeile[$spalte], $ids));
+
+                if ($fehlt || ($slotId !== null && $slot === null) || !in_array($zeile['written_exam_year_date_id'], $termine)
+                    || AufsichtsplanService::ueberschneidet(
+                        $belegt[(int) $zeile['teacher_id']] ?? [],
+                        $slot ? AufsichtsplanService::minuten($slot->start_time) : 0,
+                        $slot ? AufsichtsplanService::minuten($slot->end_time) : 24 * 60
+                    )) {
+                    continue;
+                }
+
+                (new Supervision())->forceFill($zeile)->save();
+                $gespeichert++;
+            }
+
+            return ['gespeichert' => $gespeichert, 'uebergangen' => count($zeilen) - $gespeichert];
+        });
     }
 
     /** @return Collection<int, Teacher> */

@@ -56,8 +56,9 @@ class WrittenExamSupervisionOverviewSheet implements FromArray, ShouldAutoSize, 
         $hasForeignLanguage   = $this->dayData['hasForeignLanguage'];
         $teacherCategoryMaps  = $this->dayData['teacherCategoryMaps'];
 
+        $timeSlots         = $this->timeSlots->whereNotIn('id', $this->dayData['ruhend']);
         $assignmentsByRoom = $assignments->groupBy('room_id');
-        $slotsByGridId     = $this->timeSlots->groupBy(fn($s) => $s->written_exam_supervision_grid_id ?? 0);
+        $slotsByGridId     = $timeSlots->groupBy(fn($s) => $s->written_exam_supervision_grid_id ?? 0);
 
         $roomsByGrid = [];
         foreach ($assignmentsByRoom as $roomAssignments) {
@@ -95,6 +96,7 @@ class WrittenExamSupervisionOverviewSheet implements FromArray, ShouldAutoSize, 
 
             $gridSlots = $slotsByGridId->get($gid, collect())->sortBy('slot_number');
             $gridRooms = $roomsByGrid[$gid] ?? [];
+            if ($gridRooms === []) continue; // Raster ohne Räume braucht an diesem Tag niemand
             $slotRows  = $gridSlots->isNotEmpty() ? $gridSlots : collect([null]);
 
             [$titleRow, $hdr] = $this->buildGridHeaderRows(
@@ -163,7 +165,7 @@ class WrittenExamSupervisionOverviewSheet implements FromArray, ShouldAutoSize, 
         $rowNum++;
 
         if ($centralTypes->isNotEmpty()) {
-            $allSlots = $this->timeSlots->isNotEmpty() ? $this->timeSlots : collect([null]);
+            $allSlots = $timeSlots->isNotEmpty() ? $timeSlots : collect([null]);
             foreach ($centralTypes as $type) {
                 $rows[] = $this->buildSupervisionRow(
                     $type->name,

@@ -29,12 +29,12 @@
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                         Terminübersicht Excel
                     </a>
-                    <a href="{{ route('written-exams.exports.dates-overview-course-checklists') }}"
+                    <a href="{{ route('written-exams.exports.dates-overview-course-checklists') }}" data-pdf-stand
                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300 transition-colors">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
                         Kurslisten Endkontrolle
                     </a>
-                    <a href="{{ route('written-exams.exports.all-rooms-seating-plans-pdf') }}"
+                    <a href="{{ route('written-exams.exports.all-rooms-seating-plans-pdf') }}" data-pdf-stand
                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded transition-colors"
                        style="background-color:#ede9fe; color:#6d28d9;">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
@@ -263,21 +263,21 @@
                                                     <span class="text-xs font-semibold text-gray-500 dark:text-gray-400">Alle Räume – kombiniert</span>
                                                 </div>
                                                 <div class="py-1">
-                                                    <a href="{{ route('written-exams.exports.day-seating-plans-pdf', $dayKey) }}"
+                                                    <a href="{{ route('written-exams.exports.day-seating-plans-pdf', $dayKey) }}" data-pdf-stand
                                                        class="flex items-center gap-2 px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-gray-700" style="color:#6d28d9;">
                                                         <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/>
                                                         </svg>
                                                         Sitzpläne (PDF)
                                                     </a>
-                                                    <a href="{{ route('written-exams.exports.day-seat-cards-pdf', $dayKey) }}"
+                                                    <a href="{{ route('written-exams.exports.day-seat-cards-pdf', $dayKey) }}" data-pdf-stand
                                                        class="flex items-center gap-2 px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-gray-700" style="color:#6d28d9;">
                                                         <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/>
                                                         </svg>
                                                         Platzkarten (PDF)
                                                     </a>
-                                                    <a href="{{ route('written-exams.exports.day-student-lists-pdf', $dayKey) }}"
+                                                    <a href="{{ route('written-exams.exports.day-student-lists-pdf', $dayKey) }}" data-pdf-stand
                                                        class="flex items-center gap-2 px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-gray-700" style="color:#6d28d9;">
                                                         <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>

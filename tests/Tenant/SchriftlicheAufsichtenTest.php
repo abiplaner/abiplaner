@@ -242,6 +242,178 @@ class SchriftlicheAufsichtenTest extends TenantTestCase
         $this->assertModelExists($aufsicht);
     }
 
+    #[Test]
+    public function alle_entfernen_laesst_sich_als_ganzes_rueckgaengig_machen(): void
+    {
+        $seite = route('written-exams.supervisions.plan', $this->termin);
+        $this->verteilen();
+        $andererTag = WrittenExamYearDate::whereDate('exam_date', '2027-05-05')->firstOrFail();
+        $this->verteilen(Carbon::parse('2027-05-05'));
+        $spalten = ['teacher_id', 'room_id', 'written_exam_assignment_id', 'written_exam_supervision_time_slot_id', 'supervision_type', 'verteilung_id', 'created_at'];
+        $stand = fn () => Supervision::whereIn('written_exam_year_date_id', $this->plan->termine($this->tag())->pluck('id'))
+            ->orderBy('id')->get($spalten)->toArray();
+        $vorher = $stand();
+        $anderer = Supervision::where('written_exam_year_date_id', $andererTag->id)->count();
+
+        $this->actingAs($this->planer)->get($seite)->assertOk()
+            ->assertSee('Alle ' . count($vorher) . ' Aufsichten dieses Tages entfernen')
+            ->assertSee('Alle Plätze sind besetzt.');
+
+        $this->delete(route('written-exams.supervisions.clear', $this->termin))->assertRedirect($seite);
+        $this->assertSame([], $stand());
+        $this->assertSame($anderer, Supervision::where('written_exam_year_date_id', $andererTag->id)->count());
+        $this->get($seite)->assertSee('Entfernen rückgängig (' . count($vorher) . ')')->assertDontSee('Alle Plätze sind besetzt.');
+
+        // Ist wieder jemand eingeteilt, wird nichts vermischt.
+        $platz = $this->plan->plaetze($this->tag())->firstWhere('typ', AufsichtsplanService::GANG);
+        $neu = $this->vonHand(Teacher::active()->orderBy('id')->first(), $platz);
+        $this->get($seite)->assertDontSee('Entfernen rückgängig');
+        $this->post(route('written-exams.supervisions.entfernte-zurueckholen', $this->termin))->assertSessionHas('error');
+        $this->assertCount(1, $stand());
+        $neu->delete();
+
+        $this->post(route('written-exams.supervisions.entfernte-zurueckholen', $this->termin))->assertSessionHas('success');
+        $this->assertEquals($vorher, $stand());
+    }
+
+    #[Test]
+    public function unnoetige_zeiten_ruhen_bis_jemand_eingeteilt_ist(): void
+    {
+        $termin = $this->terminUmNeun();
+        $tag = AufsichtsplanService::tagAus($termin);
+        $ruhend = $this->plan->ruhendeSlots($tag);
+        $noetig = $this->plan->plaetze($tag)->pluck('slot.id')->unique();
+
+        $this->assertNotEmpty($ruhend);
+        $this->assertEmpty(array_intersect($ruhend, $noetig->all()), 'Ein nötiger Slot darf nie ruhen.');
+
+        // Vor Prüfungsbeginn ist in jedem Raum jemand da oder der Slot davor bleibt sichtbar.
+        $beginn = AufsichtsplanService::minuten($termin->getStartTime());
+        $sichtbar = WrittenExamSupervisionTimeSlot::whereNotIn('id', $ruhend)->get();
+        $this->assertTrue($sichtbar->contains(fn ($s) => AufsichtsplanService::minuten($s->start_time) < $beginn));
+
+        $this->actingAs($this->planer)->get(route('written-exams.supervisions.plan', $termin))->assertSee('Weitere Zeiten anzeigen');
+
+        $this->vonHand(Teacher::active()->orderBy('id')->first(), [
+            'raum_id' => null, 'typ' => AufsichtsplanService::GANG, 'zuordnung_id' => null,
+            'termin_id' => $termin->id, 'slot' => WrittenExamSupervisionTimeSlot::find($ruhend[0]),
+        ]);
+        $this->assertNotContains($ruhend[0], $this->plan->ruhendeSlots($tag));
+    }
+
+    #[Test]
+    public function der_slot_vor_der_pruefung_bleibt_wenn_sonst_niemand_vorher_da_waere(): void
+    {
+        $termin = $this->terminUmNeun();
+        $standard = \App\Models\WrittenExamSupervisionGrid::where('is_default', true)->firstOrFail();
+        $beginn = substr((string) $termin->slot->start_time, 0, 5);
+        $frueh = Carbon::parse($beginn)->subHour()->format('H:i');
+        $slots = $standard->timeSlots()->orderBy('start_time')->get();
+        // Raster, das genau mit der Prüfung beginnt
+        $grenze = $slots->first(fn ($s) => $s->end_time > $beginn);
+        $slots->filter(fn ($s) => $s->start_time < $grenze->start_time)->each->update(['start_time' => $frueh, 'end_time' => $beginn]);
+        $grenze->update(['start_time' => $beginn]);
+
+        $sichtbar = $standard->timeSlots()->whereNotIn('id', $this->plan->ruhendeSlots(AufsichtsplanService::tagAus($termin)))->get();
+        $this->assertTrue($sichtbar->contains(fn ($s) => substr((string) $s->end_time, 0, 5) === $beginn));
+    }
+
+    #[Test]
+    public function die_verlaengerung_externer_bewerber_zaehlt_mit(): void
+    {
+        $bewerber = \App\Models\ExternalApplicant::whereHas('examSubjects.studentExam', fn ($q) => $q->whereNotNull('written_exam_year_date_id'))->firstOrFail();
+        $termin = WrittenExamYearDate::findOrFail(
+            \App\Models\StudentExam::whereHas('externalExamSubject', fn ($q) => $q->where('external_applicant_id', $bewerber->id))
+                ->whereNotNull('written_exam_year_date_id')
+                ->whereIn('written_exam_year_date_id', \App\Models\WrittenExamAssignment::whereNotNull('room_id')->pluck('written_exam_year_date_id'))
+                ->value('written_exam_year_date_id')
+        );
+        $tag = AufsichtsplanService::tagAus($termin);
+        $bewerber->update(['disability_compensation_percent' => 0]);
+        // Die Raster der Testschule enden um 14 Uhr; hier folgt noch der Zeitzuschlag.
+        \App\Models\Student::query()->update(['disability_compensation_percent' => null]);
+        foreach (\App\Models\WrittenExamSupervisionGrid::all() as $i => $raster) {
+            WrittenExamSupervisionTimeSlot::create(['written_exam_supervision_grid_id' => $raster->id, 'slot_number' => 90 + $i, 'start_time' => '14:00', 'end_time' => '15:00']);
+        }
+        $bewerber->seatAssignments()->delete();
+        $ohne = $this->plan->plaetze($tag)->max('bis');
+        $ruhendOhne = $this->plan->ruhendeSlots($tag);
+
+        // Ohne Sitzplatz ist der Raum unbekannt: Der Slot bleibt nur sichtbar.
+        $bewerber->update(['disability_compensation_percent' => 100]);
+        $this->assertSame($ohne, $this->plan->plaetze($tag)->max('bis'));
+        $this->assertLessThan(count($ruhendOhne), count($this->plan->ruhendeSlots($tag)));
+
+        // Mit Sitzplatz braucht dieser Raum länger Aufsicht.
+        $zuordnung = \App\Models\WrittenExamAssignment::where('written_exam_year_date_id', $termin->id)->whereNotNull('room_id')->where('is_hoerverstaendnis', false)->firstOrFail();
+        $vorher = $this->plan->plaetze($tag)->where('raum_id', $zuordnung->room_id)->max('bis');
+        \App\Models\WrittenExamSeatAssignment::create([
+            'written_exam_assignment_id' => $zuordnung->id,
+            'external_applicant_id' => $bewerber->id,
+            'seat_id' => \Illuminate\Support\Facades\DB::table('seating_template_seats')->value('id'),
+        ]);
+        $this->assertGreaterThan($vorher, $this->plan->plaetze($tag)->where('raum_id', $zuordnung->room_id)->max('bis'));
+    }
+
+    #[Test]
+    public function ausdrucke_lassen_unnoetige_zeiten_weg(): void
+    {
+        $termin = $this->terminUmNeun();
+        $tag = AufsichtsplanService::tagAus($termin);
+        $this->verteilen($tag);
+        $ruhend = WrittenExamSupervisionTimeSlot::whereIn('id', $this->plan->ruhendeSlots($tag))->get();
+        $zeit = fn ($s) => substr((string) $s->start_time, 0, 5) . '–' . substr((string) $s->end_time, 0, 5);
+        $noetig = $this->plan->plaetze($tag)->pluck('slot')->filter()->toBase()->map($zeit)->unique();
+        $weg = $ruhend->toBase()->map($zeit)->diff($noetig);
+
+        $this->assertNotEmpty($weg);
+        $text = json_encode((new \App\Exports\WrittenExamSupervisionPlanExport($termin, 'Deutsch'))->array(), JSON_UNESCAPED_UNICODE);
+        foreach ($noetig as $z) {
+            $this->assertStringContainsString($z, $text);
+        }
+        foreach ($weg as $z) {
+            $this->assertStringNotContainsString($z, $text);
+        }
+
+        $this->actingAs($this->planer);
+        foreach (['supervisions-plan-pdf', 'supervisions-plan-excel'] as $route) {
+            $this->get(route('written-exams.exports.' . $route, $termin))->assertOk()->assertDownload();
+        }
+        foreach (['supervisions-overview-pdf', 'supervisions-overview-excel'] as $route) {
+            $this->get(route('written-exams.exports.' . $route))->assertOk()->assertDownload();
+        }
+    }
+
+    /** Am Sammeltag steht auch Kunst ab 8 Uhr im Kalender; ohne Prüflinge zählt das nicht. */
+    #[Test]
+    public function faecher_ohne_prueflinge_halten_keinen_zeitslot_offen(): void
+    {
+        $termin = $this->terminUmNeun();
+        $tag = AufsichtsplanService::tagAus($termin);
+        $vorher = $this->plan->ruhendeSlots($tag);
+        $this->assertNotEmpty($vorher);
+
+        $slot = $termin->slot->replicate()->fill(['start_time' => '08:00:00', 'end_time' => '17:00:00']);
+        $slot->save();
+        $leer = WrittenExamYearDate::create([
+            'exam_year' => $termin->exam_year, 'written_exam_slot_id' => $slot->id, 'exam_date' => $termin->exam_date,
+        ]);
+
+        $this->assertContains($leer->id, $this->plan->termine($tag)->pluck('id')->all());
+        $this->assertSame($vorher, $this->plan->ruhendeSlots($tag));
+        $this->actingAs($this->planer)->get(route('written-exams.supervisions.plan', $termin))
+            ->assertOk()->assertDontSee('Zeitslots decken die Prüfungszeit nicht ab');
+    }
+
+    /** Ein Tag mit Räumen, an dem erst um 9 Uhr begonnen wird: Der Slot 07:40–08:40 ist unnötig. */
+    private function terminUmNeun(): WrittenExamYearDate
+    {
+        return WrittenExamYearDate::with('slot')->where('exam_year', 2027)->orderBy('exam_date')->get()->firstOrFail(
+            fn ($t) => $this->plan->termine($t->exam_date)->every(fn ($x) => str_starts_with((string) $x->slot->start_time, '09:00'))
+                && $this->plan->plaetze($t->exam_date)->isNotEmpty()
+        );
+    }
+
     private function tag(): Carbon
     {
         return Carbon::parse(self::TAG);

@@ -80,7 +80,8 @@ class WrittenExamSupervisionPlanExport implements FromArray, ShouldAutoSize, Wit
             ->get()
             ->groupBy('central_supervision_type_id');
 
-        $timeSlots = WrittenExamSupervisionTimeSlot::with('grid')->orderBy('slot_number')->get();
+        $ruhend    = app(\App\Services\AufsichtsplanService::class)->ruhendeSlots($this->examDate->exam_date);
+        $timeSlots = WrittenExamSupervisionTimeSlot::with('grid')->whereNotIn('id', $ruhend)->orderBy('slot_number')->get();
         $grids         = \App\Models\WrittenExamSupervisionGrid::orderByDesc('is_default')->orderBy('name')->get();
         $defaultGrid   = $grids->firstWhere('is_default', true) ?? $grids->first();
         $defaultGridId = $defaultGrid !== null ? $defaultGrid->id : null;
@@ -95,7 +96,7 @@ class WrittenExamSupervisionPlanExport implements FromArray, ShouldAutoSize, Wit
             $courseStr = $roomAssignments->map(function($a) {
                 $start = $a->examDate->getStartTime()->format('H:i');
                 $end   = collect($a->seatAssignments)
-                    ->map(fn($sa) => $a->examDate->getEndTime($sa->student?->disability_compensation_percent ?: null)->format('H:i'))
+                    ->map(fn($sa) => $a->examDate->getEndTime($sa->nachteilsausgleichProzent() ?: null)->format('H:i'))
                     ->unique()->implode('/') ?: '?';
                 $t = $a->course->teacher ? ' ' . $a->course->teacher->shortcode : '';
                 return ($a->course->course_code ?? '?') . $t . ' [' . $start . '–' . $end . ']';
@@ -128,6 +129,7 @@ class WrittenExamSupervisionPlanExport implements FromArray, ShouldAutoSize, Wit
 
             $gridSlots = $slotsByGridId->get($gid, collect())->sortBy('slot_number');
             $gridRooms = $roomsByGrid[$gid] ?? [];
+            if ($gridRooms === []) continue; // Raster ohne Räume braucht an diesem Tag niemand
             $slotRows  = $gridSlots->isNotEmpty() ? $gridSlots : collect([null]);
 
             [$titleRow, $hdr] = $this->buildGridHeaderRows(

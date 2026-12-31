@@ -58,7 +58,7 @@
     $teacherCategoryMaps  = $dayData['teacherCategoryMaps'];
 
     $assignmentsByRoom = $assignments->groupBy('room_id');
-    $slotsByGridId     = $timeSlots->groupBy(fn($s) => $s->written_exam_supervision_grid_id ?? 0);
+    $slotsByGridId     = $timeSlots->whereNotIn('id', $dayData['ruhend'])->groupBy(fn($s) => $s->written_exam_supervision_grid_id ?? 0);
 
     $roomsByGrid = [];
     foreach ($assignmentsByRoom as $roomAssignments) {
@@ -90,7 +90,7 @@
             $gridSlots = $slotsByGridId->get($gid, collect())->sortBy('slot_number');
             $gridRooms = $roomsByGrid[$gid] ?? [];
             $slotRows  = $gridSlots->isNotEmpty() ? $gridSlots : collect([null]);
-            if (($grid?->is_foreign_language) && !$hasForeignLanguage) continue;
+            if ($gridRooms === [] || (($grid?->is_foreign_language) && !$hasForeignLanguage)) continue;
         @endphp
         <div class="grid-block">
             <div class="grid-header">{{ $grid?->name ?? 'Standard-Raster' }}

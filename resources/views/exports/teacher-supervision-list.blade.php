@@ -49,11 +49,13 @@
 </head>
 <body>
 
+@if($versatz === 0)
 <h1>Aufsichtsliste – Schriftliche Abiturprüfungen</h1>
 <div class="meta">
     Erstellt am {{ now()->locale('de')->isoFormat('DD.MM.YYYY, HH:mm') }}
     @if($schoolName) &nbsp;|&nbsp; {{ $schoolName }} @endif
 </div>
+@endif
 
 <table>
     <thead>

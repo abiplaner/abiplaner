@@ -13,7 +13,7 @@
     $fehlen     = max(0, $soll - $aufsichten->count());
     $wo         = $name . ($slot ? ', ' . substr($slot->start_time, 0, 5) . ' Uhr' : '');
 @endphp
-<td class="px-2 py-2 align-top border-l dark:border-l-gray-700 {{ $platz === null ? 'bg-gray-50/70 dark:bg-gray-900/20' : '' }}">
+<td @if($slot && in_array($slot->id, $ruhend, true)) x-show="alleZeiten" x-cloak @endif class="px-2 py-2 align-top border-l dark:border-l-gray-700 {{ $platz === null ? 'bg-gray-50/70 dark:bg-gray-900/20' : '' }}">
     @foreach($aufsichten as $aufsicht)
         @php
             $lage = $teacherCategoryMaps[$slotKey][$aufsicht->teacher_id] ?? 'unknown';

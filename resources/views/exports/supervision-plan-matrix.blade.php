@@ -87,7 +87,7 @@
             $gridSlots = $slotsByGridId->get($gid, collect())->sortBy('slot_number');
             $gridRooms = $roomsByGrid[$gid] ?? [];
             $slotRows  = $gridSlots->isNotEmpty() ? $gridSlots : collect([null]);
-            if (($grid?->is_foreign_language) && !$hasForeignLanguage) continue;
+            if ($gridRooms === [] || (($grid?->is_foreign_language) && !$hasForeignLanguage)) continue;
         @endphp
         <div class="grid-block">
             <div class="grid-header">{{ $grid?->name ?? 'Standard-Raster' }}

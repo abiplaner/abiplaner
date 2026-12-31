@@ -45,7 +45,7 @@
         </div>
     </x-slot>
 
-    <div class="py-4" x-data="{ einrichten: false, verteilen: false }">
+    <div class="py-4" x-data="{ einrichten: false, verteilen: false, alleZeiten: false }">
         <div class="max-w-full mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
 
             @if($assignments->isNotEmpty())
@@ -371,6 +371,11 @@
                 @foreach(['q13_lesson' => 'Q13-Unterricht entfällt', 'free_already_there' => 'frei und schon im Haus', 'free' => 'Freistunde', 'has_lesson' => 'anderer Unterricht', 'trainee' => 'Referendar/-in', 'no_title' => 'ohne Amtsbezeichnung', 'unknown' => 'abwesend oder nicht eingetragen'] as $kat => $katText)
                     <span class="px-1.5 py-0.5 rounded {{ $catBadge[$kat] }}">{{ $katText }}</span>
                 @endforeach
+                @if($ruhend !== [])
+                    <button type="button" @click="alleZeiten = !alleZeiten" :aria-expanded="alleZeiten" class="ml-auto text-indigo-700 dark:text-indigo-300 hover:underline"
+                            title="Zeitslots, in denen an diesem Tag nicht geprüft wird und niemand eingeteilt ist"
+                            x-text="alleZeiten ? 'Nur nötige Zeiten anzeigen' : 'Weitere Zeiten anzeigen'">Weitere Zeiten anzeigen</button>
+                @endif
             </div>
 
             {{-- ===== PRO RASTER EIN BLOCK ===== --}}
@@ -395,7 +400,7 @@
                         <span class="w-3 h-3 rounded-full {{ $groupDot[$gc] ?? 'bg-gray-400' }}"></span>
                         <span class="font-semibold text-gray-800 dark:text-gray-100 text-sm">{{ $grid?->name ?? 'Standard-Raster' }}</span>
                         <span class="text-xs text-gray-500 dark:text-gray-400">
-                            {{ $gridSlots->count() }} {{ $gridSlots->count() === 1 ? 'Zeitslot' : 'Zeitslots' }}
+                            {{ $gridSlots->whereNotIn('id', $ruhend)->count() }} {{ $gridSlots->whereNotIn('id', $ruhend)->count() === 1 ? 'Zeitslot' : 'Zeitslots' }}
                             &middot; {{ count($gridRooms) }} {{ count($gridRooms) === 1 ? 'Raum' : 'Räume' }}
                         </span>
                     </div>
@@ -409,7 +414,7 @@
                                         <th class="px-3 py-2.5 text-xs text-gray-400 dark:text-gray-500 border-b dark:border-gray-600 border-l dark:border-l-gray-600 min-w-44 font-normal italic">(keine Zeitslots in diesem Raster)</th>
                                     @else
                                         @foreach($gridSlots as $slot)
-                                            <th class="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-200 border-b dark:border-gray-600 border-l dark:border-l-gray-600 min-w-36">
+                                            <th @if($slot && in_array($slot->id, $ruhend, true)) x-show="alleZeiten" x-cloak @endif class="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-200 border-b dark:border-gray-600 border-l dark:border-l-gray-600 min-w-36">
                                                 <div class="flex items-center gap-1.5">
                                                     <span class="font-semibold whitespace-nowrap">{{ substr($slot->start_time, 0, 5) }}–{{ substr($slot->end_time, 0, 5) }}</span>
                                                 </div>
@@ -504,7 +509,7 @@
                             <tr class="bg-gray-50 dark:bg-gray-700/50">
                                 <th class="px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 border-b dark:border-gray-600 w-44 min-w-44 sticky left-0 z-10 bg-gray-50 dark:bg-gray-700">Position</th>
                                 @foreach($defaultSlotRows as $slot)
-                                    <th class="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-200 border-b dark:border-gray-600 border-l dark:border-l-gray-600 min-w-36">
+                                    <th @if($slot && in_array($slot->id, $ruhend, true)) x-show="alleZeiten" x-cloak @endif class="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-200 border-b dark:border-gray-600 border-l dark:border-l-gray-600 min-w-36">
                                         @if($slot)
                                             <div class="flex items-center gap-1.5">
                                                 <span>{{ substr($slot->start_time, 0, 5) }}–{{ substr($slot->end_time, 0, 5) }}</span>
@@ -562,7 +567,7 @@
                                 <tr class="bg-gray-50 dark:bg-gray-700/50">
                                     <th class="px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 border-b dark:border-gray-600 w-44 min-w-44 sticky left-0 z-10 bg-gray-50 dark:bg-gray-700">Position</th>
                                     @foreach($zusatzSlots as $slot)
-                                        <th class="px-3 py-2.5 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 border-b dark:border-gray-600 border-l dark:border-l-gray-600 min-w-36">
+                                        <th @if($slot && in_array($slot->id, $ruhend, true)) x-show="alleZeiten" x-cloak @endif class="px-3 py-2.5 text-center text-xs font-semibold text-gray-700 dark:text-gray-200 border-b dark:border-gray-600 border-l dark:border-l-gray-600 min-w-36">
                                             @if($slot)
                                                 {{ substr($slot->start_time,0,5) }}–{{ substr($slot->end_time,0,5) }}
                                                 @if($slot->grid)<div class="text-xs text-gray-400 font-normal">{{ $slot->grid->name }}</div>@endif

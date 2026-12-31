@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ExamAssignment;
+use App\Models\ExternalApplicant;
 use App\Models\Supervision;
 use App\Models\WrittenExamAssignment;
 use App\Models\WrittenExamCentralSupervisionType;
@@ -54,7 +55,7 @@ class AufsichtsplanService
         }
 
         $dateIds = $termine->pluck('id');
-        $zuordnungen = WrittenExamAssignment::with(['room', 'course.writtenStudents'])
+        $zuordnungen = WrittenExamAssignment::with(['room', 'course.writtenStudents', 'seatAssignments.externalApplicant'])
             ->whereIn('written_exam_year_date_id', $dateIds)
             ->whereNotNull('room_id')
             ->orderBy('id')
@@ -118,6 +119,103 @@ class AufsichtsplanService
         }
 
         return collect($plaetze);
+    }
+
+    /**
+     * Zeitslots, die an diesem Tag niemand braucht: Es wird nicht geprüft, und
+     * es ist auch niemand eingeteilt. Anzeige und Ausdrucke lassen sie weg.
+     *
+     * Im Zweifel bleibt ein Slot stehen: der letzte vor Prüfungsbeginn, wenn
+     * sonst niemand vorher da wäre, und die Verlängerung externer Bewerber, die
+     * noch keinen Sitzplatz haben. Ein Raster verliert nie alle Slots.
+     *
+     * @param  Collection<int, covariant Platz>|null  $plaetze
+     * @return list<int>
+     */
+    public function ruhendeSlots(CarbonInterface $tag, ?Collection $plaetze = null): array
+    {
+        $plaetze ??= $this->plaetze($tag);
+
+        if ($plaetze->isEmpty()) {
+            return [];
+        }
+
+        $termine = $this->geprueft($this->termine($tag));
+
+        if ($termine->isEmpty()) {
+            return [];
+        }
+
+        $dateIds = $termine->pluck('id');
+        $beginn = (int) $termine->min(fn (WrittenExamYearDate $t) => self::minuten($t->getStartTime()));
+        $ende = (int) $plaetze->max('bis');
+        $extern = $this->externerZuschlag($dateIds);
+
+        if ($extern > 0) {
+            $ende = max($ende, (int) $termine->max(fn (WrittenExamYearDate $t) => self::minuten($t->getEndTime($extern))));
+        }
+
+        $noetig = $plaetze->pluck('slot.id')
+            ->merge(Supervision::whereIn('written_exam_year_date_id', $dateIds)->pluck('written_exam_supervision_time_slot_id'))
+            ->filter()
+            ->unique();
+        $ruhend = [];
+
+        foreach (WrittenExamSupervisionTimeSlot::orderBy('start_time')->get()->groupBy('written_exam_supervision_grid_id') as $slots) {
+            $gebraucht = $slots->whereIn('id', $noetig);
+
+            if ($gebraucht->isEmpty()) {
+                continue;
+            }
+
+            $vorher = null;
+            if (!$slots->contains(fn ($s) => self::minuten($s->start_time) < $beginn && self::minuten($s->end_time) > $beginn)) {
+                $vorher = $slots->filter(fn ($s) => self::minuten($s->end_time) <= $beginn)->last()?->id;
+            }
+
+            foreach ($slots->whereNotIn('id', $noetig) as $slot) {
+                $verlaengerung = $extern > 0
+                    && self::minuten($slot->end_time) > $beginn
+                    && self::minuten($slot->start_time) < $ende;
+
+                if ($slot->id !== $vorher && !$verlaengerung) {
+                    $ruhend[] = (int) $slot->id;
+                }
+            }
+        }
+
+        return $ruhend;
+    }
+
+    /**
+     * Termine, in denen wirklich geprüft wird. An Sammeltagen stehen alle
+     * Fächer im Kalender, auch solche ohne Prüflinge; deren Zeiten zählen nicht.
+     *
+     * @param  Collection<int, WrittenExamYearDate>  $termine
+     * @return Collection<int, WrittenExamYearDate>
+     */
+    public function geprueft(Collection $termine): Collection
+    {
+        $ids = $termine->pluck('id');
+        $belegt = WrittenExamAssignment::whereIn('written_exam_year_date_id', $ids)->pluck('written_exam_year_date_id')
+            ->merge(ExternalApplicant::whereHas('examSubjects.studentExam', fn ($q) => $q->whereIn('written_exam_year_date_id', $ids))
+                ->with('examSubjects.studentExam')->get()
+                ->flatMap(fn (ExternalApplicant $e) => $e->examSubjects->pluck('studentExam.written_exam_year_date_id')));
+
+        return $termine->whereIn('id', $belegt->filter()->unique())->values();
+    }
+
+    /**
+     * Höchster Nachteilsausgleich der externen Bewerber dieser Termine.
+     *
+     * @param  Collection<int, int>  $dateIds
+     */
+    public function externerZuschlag(Collection $dateIds): int
+    {
+        return (int) ExternalApplicant::whereHas(
+            'examSubjects.studentExam',
+            fn ($q) => $q->whereIn('written_exam_year_date_id', $dateIds)
+        )->max('disability_compensation_percent');
     }
 
     /**
@@ -256,7 +354,11 @@ class AufsichtsplanService
         foreach ($zuordnungen as $zuordnung) {
             /** @var WrittenExamYearDate $termin */
             $termin = $termine->firstWhere('id', $zuordnung->written_exam_year_date_id);
-            $prozent = (int) $this->schueler($zuordnung, $zuordnungen)->max('disability_compensation_percent');
+            // Externe Bewerber gehören zu keinem Kurs, nur zu ihrem Sitzplatz.
+            $prozent = max(
+                (int) $this->schueler($zuordnung, $zuordnungen)->max('disability_compensation_percent'),
+                (int) $zuordnung->seatAssignments->max(fn ($platz) => $platz->externalApplicant?->disability_compensation_percent)
+            );
             $ende = $zuordnung->is_hoerverstaendnis
                 ? $termin->getEndTimeHv($prozent ?: null)
                 : $termin->getEndTime($prozent ?: null);
