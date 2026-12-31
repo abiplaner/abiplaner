@@ -66,6 +66,11 @@
         .prose p a, .prose li a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
         .prose p code, .prose li code { font-size: .875em; background: var(--line-2); border-radius: .25rem; padding: .1rem .3rem; overflow-wrap: anywhere; }
         .prose [id] { scroll-margin-top: 5rem; }
+        .vergleich { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; line-height: 1.5; }
+        .vergleich th, .vergleich td { text-align: left; vertical-align: top; padding: .55rem .75rem .55rem 0; border-bottom: 1px solid var(--line); }
+        .vergleich thead th { color: var(--ink); font-weight: 700; }
+        .vergleich tbody th { color: var(--ink-2); font-weight: 600; min-width: 6.5rem; }
+        @media (max-width: 639px) { .vergleich { font-size: .82rem; min-width: 30rem; } }
         footer a:hover { color: #fff; }
         details summary::-webkit-details-marker { display: none; }
         details[open] summary .rotate-toggle { transform: rotate(45deg); }
@@ -127,6 +132,8 @@
                     Benutzerprofil. Für die gemeinsame Arbeit mehrerer Lehrkräfte gibt es zusätzlich einen
                     <a href="#schulserver">Schulserver</a>; dort arbeiten alle im Browser.
                 </p>
+                <p><a href="#vergleich">Was passt zu uns?</a> · <a href="#voraussetzungen">Was brauchen wir dafür?</a> ·
+                   <a href="#raspberry-pi">Reicht ein Raspberry Pi?</a></p>
 
                 <!-- Empfehlung für das erkannte Betriebssystem (Skript unten) -->
                 <div id="empfehlung" class="not-prose my-10 hidden">
@@ -185,6 +192,77 @@
                         document.getElementById('empfehlung').classList.remove('hidden');
                     })();
                 </script>
+
+                <div id="vergleich" class="my-10">
+                    <h3 class="text-xl font-bold text-slate-900">Was passt zu uns?</h3>
+                    <p>Beide Fassungen können fachlich dasselbe: Kolloquium, schriftliches Abitur, Aufsichten, Wahlen, Ausdrucke.
+                       Der Unterschied ist, wer damit arbeitet und wo die Daten liegen.</p>
+                    <div class="overflow-x-auto"><table class="vergleich">
+                        <thead><tr><th scope="col"></th><th scope="col">Einzelplatz (Desktop-App)</th><th scope="col">Schulserver</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">Für wen?</th><td>eine Person an einem Rechner</td><td>mehrere Personen, ausgelegt für etwa fünf gleichzeitig</td></tr>
+                            <tr><th scope="row">Arbeiten</th><td>im eigenen Programmfenster</td><td>im Browser, von jedem Rechner im Schulnetz</td></tr>
+                            <tr><th scope="row">Anmeldung</th><td>keine; es schützt die Anmeldung am Rechner</td><td>eigenes Konto mit Passwort, auf Wunsch mit Zwei-Faktor-Anmeldung; Rollen Planer und Schuladmin</td></tr>
+                            <tr><th scope="row">Wo liegen die Daten?</th><td>auf diesem Rechner, im eigenen Benutzerprofil</td><td>auf dem Server der Schule</td></tr>
+                            <tr><th scope="row">Verschlüsselte Übertragung</th><td>nicht nötig, nichts geht durchs Netz</td><td>HTTPS, wird bei der Einrichtung gewählt</td></tr>
+                            <tr><th scope="row">Sicherung</th><td>täglich, sobald die App läuft, und vor jedem Update</td><td>jede Nacht und vor jedem Update</td></tr>
+                            <tr><th scope="row">Updates</th><td>die App bietet sie beim Start an</td><td>der Schuladmin sieht einen Hinweis, die Systembetreuung spielt sie ein</td></tr>
+                            <tr><th scope="row">Internet</th><td>nur für Updates</td><td>nur für den Hinweis auf Updates</td></tr>
+                            <tr><th scope="row">Einrichtung</th><td>wenige Minuten, ohne Adminrechte</td><td>durch die Systembetreuung; Name, Zertifikat und Firewall sind zu klären</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p><strong>Unsere Empfehlung:</strong> Plant nur eine Person, nehmen Sie die Desktop-App. Sollen mehrere
+                       mitarbeiten, nehmen Sie den Schulserver. Sie können klein anfangen: Die Daten der Desktop-App lassen
+                       sich später <a href="/schulserver#vom-einzelplatz">auf den Schulserver übernehmen</a>.</p>
+                    <p>Die Sicherungen liegen in beiden Fällen zuerst auf demselben Rechner. Kopieren Sie sie regelmäßig auf ein
+                       anderes Laufwerk.</p>
+                </div>
+
+                <div id="voraussetzungen" class="my-10">
+                    <h3 class="text-xl font-bold text-slate-900">Was brauchen wir dafür?</h3>
+                    <h4>Einzelplatz</h4>
+                    <div class="overflow-x-auto"><table class="vergleich">
+                        <thead><tr><th scope="col"></th><th scope="col">System</th><th scope="col">Download</th><th scope="col">Freier Platz</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">Windows</th><td>Windows 10 oder 11, 64&nbsp;Bit (Intel/AMD)</td><td>etwa 50&nbsp;MB</td><td>1&nbsp;GB</td></tr>
+                            <tr><th scope="row">macOS</th><td>macOS 12 oder neuer, Apple Silicon (M1 und neuer). Macs mit Intel-Prozessor gehen nicht.</td><td>etwa 190&nbsp;MB</td><td>1&nbsp;GB</td></tr>
+                            <tr><th scope="row">Linux</th><td>64&nbsp;Bit (x86_64), Stand Ubuntu 22.04 oder neuer</td><td>etwa 150&nbsp;MB</td><td>1&nbsp;GB</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p>Ein üblicher Bürorechner genügt; wir empfehlen 8&nbsp;GB Arbeitsspeicher.</p>
+                    <h4>Schulserver</h4>
+                    <p>Der Rechner muss immer laufen und im Schulnetz erreichbar sein. Auf den Rechnern der Lehrkräfte genügt ein
+                       aktueller Browser.</p>
+                    <div class="overflow-x-auto"><table class="vergleich">
+                        <thead><tr><th scope="col"></th><th scope="col">System</th><th scope="col">Arbeitsspeicher</th><th scope="col">Freier Platz</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">Windows</th><td>Windows 10, 11 oder Windows Server ab 2016, 64&nbsp;Bit. Docker ist nicht nötig.</td><td>4&nbsp;GB</td><td>5&nbsp;GB</td></tr>
+                            <tr><th scope="row">Linux</th><td>64&nbsp;Bit (Intel/AMD oder ARM) mit Docker und Docker Compose 2</td><td>2&nbsp;GB, besser 4&nbsp;GB</td><td>5&nbsp;GB</td></tr>
+                            <tr><th scope="row">NAS</th><td>nur Geräte mit 64-Bit-Prozessor, auf denen Docker läuft. Von uns nicht getestet.</td><td>2&nbsp;GB frei</td><td>5&nbsp;GB</td></tr>
+                            <tr><th scope="row">Raspberry Pi</th><td>Raspberry Pi 4 oder 5 mit 64-Bit-System und Docker. Noch nicht auf einem echten Gerät getestet.</td><td>4&nbsp;GB</td><td>5&nbsp;GB, auf einer SSD</td></tr>
+                        </tbody>
+                    </table></div>
+                    <p>Die Angaben zu Arbeitsspeicher und freiem Platz sind Empfehlungen mit Reserve. Gemessen haben wir mit einer
+                       Beispielschule (190 Schülerinnen und Schüler, 200 Kolloquien): Der Schulserver belegt in Ruhe rund
+                       60&nbsp;MB Arbeitsspeicher, bei großen Ausdrucken bis etwa 250&nbsp;MB. Das Docker-Image braucht rund 800&nbsp;MB
+                       Platz, die Daten der Beispielschule weniger als 10&nbsp;MB.</p>
+                </div>
+
+                <div id="raspberry-pi" class="my-10">
+                    <h3 class="text-xl font-bold text-slate-900">Reicht ein Raspberry Pi?</h3>
+                    <p>Voraussichtlich ja, für eine kleine Runde. Auf einem echten Gerät haben wir es noch nicht getestet. Im
+                       Versuch lief der Schulserver mit 1 GB Arbeitsspeicher und stark gebremstem Prozessor ohne Fehler: Bei fünf
+                       gleichzeitig arbeitenden Personen dauerte ein Seitenaufruf meist zwei bis drei Sekunden, die automatische Planung und
+                       die meisten Ausdrucke 10 bis 20 Sekunden. Alle 223 Niederschriften in einem PDF brauchten rund sechs Minuten. Mit einem gewöhnlichen PC geht es deutlich schneller.</p>
+                    <ul class="marker:text-blue-500">
+                        <li>Nehmen Sie einen Raspberry Pi 4 oder 5 mit 4 GB und ein <strong>64-Bit-System</strong>. Mit einem
+                            32-Bit-System startet der Abiplaner nicht.</li>
+                        <li>Speichern Sie auf einer <strong>SSD</strong>. SD-Karten sind für dauerndes Schreiben nicht gemacht.</li>
+                        <li>Lassen Sie die <a href="/schulserver#sicherung">Sicherungen</a> täglich auf ein zweites Gerät kopieren.</li>
+                        <li>Verschlüsselung, Servername und Datenschutz sind genauso zu klären wie bei jedem anderen Server.</li>
+                    </ul>
+                    <p>Die Einrichtung ist dieselbe wie unter <a href="/schulserver#docker">Linux mit Docker</a>.</p>
+                </div>
 
                 <div class="my-10">
                     <h3 class="flex items-center gap-3 text-xl font-bold text-slate-900">

@@ -131,7 +131,7 @@
                         Vorher klären
                     </h3>
                     <ul class="marker:text-blue-500">
-                        <li><strong>Welcher Rechner?</strong> Ein Windows- oder Linux-Rechner im Schulnetz, der immer läuft. Er braucht 64 Bit, 4 GB Arbeitsspeicher und 5 GB freien Platz.</li>
+                        <li><strong>Welcher Rechner?</strong> Ein Windows- oder Linux-Rechner im Schulnetz, der immer läuft. Er braucht 64 Bit, 4 GB Arbeitsspeicher und 5 GB freien Platz. Einzelheiten, auch zu NAS und Raspberry Pi: <a href="/installation#voraussetzungen">Was brauchen wir dafür?</a></li>
                         <li><strong>Welcher Name?</strong> Unter diesem Namen, zum Beispiel <code>server01</code>, müssen die anderen Rechner ihn finden. Test: <code>ping server01</code> an einem Lehrerrechner.</li>
                         <li><strong>Wer muss zustimmen?</strong> Der Server speichert Schülerdaten und Noten. Sprechen Sie mit der Schulleitung und der oder dem Datenschutzbeauftragten.</li>
                     </ul>
@@ -305,6 +305,17 @@
                         <code class="text-blue-400 mt-4 font-mono text-sm block mb-1 break-words"># Neuer Rechner</code>
                         <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose run --rm --no-deps -T --entrypoint tar abiplaner -C /data -xzf - &lt; umzug.tgz</code>
                         <code class="text-slate-100 font-mono text-sm block mb-1 break-words">docker compose up -d</code>
+                    </div>
+                    <div id="vom-einzelplatz">
+                    <p><strong>Von der Desktop-App auf den Schulserver:</strong></p>
+                    <ol>
+                        <li>In der Desktop-App unter <em>Verwaltung → Sicherungen</em> eine Sicherung erstellen. „Ordner öffnen“ zeigt, wo sie liegt; kopieren Sie die neueste Datei mit der Endung <code>.sqlite.gz</code> auf einen USB-Stick.</li>
+                        <li>Den Schulserver installieren und die Schule mit dem Einrichtungscode kurz anlegen.</li>
+                        <li>Auf dem Schulserver unter <em>Verwaltung → Sicherungen</em> auf „Sicherung wiederherstellen …“ klicken, unter „Andere Datei“ die Sicherung wählen, prüfen und wiederherstellen. Das ersetzt alles, was dort schon eingegeben ist.</li>
+                        <li>Jetzt gilt das Konto aus der Desktop-App. Es hat noch kein bekanntes Passwort. Setzen Sie eines für die E-Mail-Adresse, die Sie bei der Einrichtung der Desktop-App angegeben haben: unter Windows im Startmenü mit <em>Abiplaner-Server → Passwort neu setzen</em>, mit Docker mit <code>docker compose exec abiplaner php artisan abiplaner:passwort name@schule.de</code></li>
+                        <li>Anmelden und unter <em>Verwaltung → Benutzer</em> die Konten der anderen anlegen.</li>
+                    </ol>
+                    <p>Der Schulserver muss mindestens so neu sein wie die Desktop-App. Löschen Sie danach die Sicherung vom USB-Stick, und arbeiten Sie nur noch auf dem Schulserver weiter: Beide gleichen sich nicht ab.</p>
                     </div>
                     <p class="mt-4"><strong>Der Rechner ist defekt, es gibt nur die Sicherung:</strong></p>
                     <ol class="marker:text-blue-500">
