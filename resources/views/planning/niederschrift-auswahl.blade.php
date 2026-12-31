@@ -164,15 +164,15 @@
                     <span class="font-medium text-emerald-700" x-text="selectedIds.length"></span> ausgewählt
                 </div>
                 <button @click="exportPdf()" type="button"
-                        :disabled="selectedIds.length === 0"
-                        :class="selectedIds.length > 0
+                        :disabled="selectedIds.length === 0 || laeuft" :aria-busy="laeuft"
+                        :class="selectedIds.length > 0 && !laeuft
                             ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer'
                             : 'bg-gray-100 text-gray-400 cursor-not-allowed'"
                         class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-sm font-semibold transition-colors">
                     <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/>
                     </svg>
-                    Niederschriften exportieren
+                    <span x-text="laeuft ? 'Wird erzeugt …' : 'Niederschriften exportieren'">Niederschriften exportieren</span>
                     <template x-if="selectedIds.length > 0">
                         <span class="bg-white/25 text-xs rounded-full px-2 py-0.5 font-bold" x-text="selectedIds.length + '\u00a0Stk.'"></span>
                     </template>
@@ -284,6 +284,7 @@
             filterKurs: '',
             filterPruefer: '',
             selectedIds: [],
+            laeuft: false,
             sortBy: 'datum',
             sortDir: 'asc',
 
@@ -377,7 +378,8 @@
                 if (this.selectedIds.length === 0) return;
                 const url = '{{ route('planning.export-niederschrift-pdf', $examPeriod) }}'
                     + '?ids=' + this.selectedIds.join(',');
-                window.open(url, '_blank');
+                this.laeuft = true;
+                window.pdfErzeugen(url).finally(() => { this.laeuft = false; });
             },
         };
     }

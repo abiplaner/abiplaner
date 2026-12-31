@@ -41,7 +41,7 @@
              download() {
                  if (this.selectedDays.length === 0) return;
                  const params = this.selectedDays.map(id => 'day_ids[]=' + id).join('&');
-                 window.open('{{ route('zusatzpruefungen.export.niederschrift-pdf') }}?' + params, '_blank');
+                 window.pdfErzeugen('{{ route('zusatzpruefungen.export.niederschrift-pdf') }}?' + params);
                  showNiederschriftModal = false;
              }
          }">

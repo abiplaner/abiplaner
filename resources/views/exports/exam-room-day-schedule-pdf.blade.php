@@ -314,7 +314,7 @@
     </table>
 
     <div class="page-footer">
-        Kolloquiumsplan {{ $examPeriod->name }} · {{ $school?->name ?? '' }} · Seite {{ $loop->index + 1 }} / {{ count($pages) }}
+        Kolloquiumsplan {{ $examPeriod->name }} · {{ $school?->name ?? '' }} · Seite {{ $versatz + $loop->iteration }} / {{ $gesamt }}
     </div>
 
 </div>

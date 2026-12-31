@@ -38,7 +38,7 @@
                         </button>
                     </x-slot>
                     <x-slot name="content">
-                        <a href="{{ route('supervisions.export.signature-sheets-pdf', $examPeriod) }}"
+                        <a href="{{ route('supervisions.export.signature-sheets-pdf', $examPeriod) }}" data-pdf-stand
                            target="_blank"
                            class="flex items-center px-4 py-2 text-sm text-purple-700 dark:text-purple-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition duration-150 ease-in-out">
                             <svg class="w-4 h-4 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -46,7 +46,7 @@
                             </svg>
                             PDF Unterschriftsbögen
                         </a>
-                        <a href="{{ route('supervisions.export.overview-pdf', $examPeriod) }}"
+                        <a href="{{ route('supervisions.export.overview-pdf', $examPeriod) }}" data-pdf-stand
                            target="_blank"
                            class="flex items-center px-4 py-2 text-sm text-red-700 dark:text-red-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition duration-150 ease-in-out">
                             <svg class="w-4 h-4 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -61,7 +61,7 @@
                             </svg>
                             Excel Gesamtplan
                         </a>
-                        <a href="{{ route('supervisions.export.teacher-list-pdf', $examPeriod) }}"
+                        <a href="{{ route('supervisions.export.teacher-list-pdf', $examPeriod) }}" data-pdf-stand
                            target="_blank"
                            class="flex items-center px-4 py-2 text-sm text-orange-700 dark:text-orange-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition duration-150 ease-in-out">
                             <svg class="w-4 h-4 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

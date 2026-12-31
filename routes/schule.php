@@ -99,6 +99,11 @@ Route::middleware($middleware)->group(function () {
         ->name('support.nachricht');
     }); // Ende abgeschaltet (Support)
     
+    // Wie weit ist ein großes PDF? Fragt resources/js/pdf.js ab.
+    Route::get('/pdf-stand/{kennung}', fn (string $kennung) => response()->json(\App\Support\PdfStand::lesen($kennung)))
+        ->where('kennung', '[A-Za-z0-9-]{8,64}')
+        ->name('pdf-stand');
+
     // Prüfungszeitraum-Verwaltung (nur auf Dashboard)
     Route::middleware(CheckRole::class . ':planner,admin')->group(function () {
         Route::post('/exam-periods', [ExamPeriodController::class, 'store'])->name('exam-periods.store');
@@ -637,6 +642,8 @@ Route::middleware($middleware)->group(function () {
                 ->name('supervisions.verteilung.zuruecknehmen');
             Route::delete('/dates/{writtenExamYearDate}/supervisions/clear', [\App\Http\Controllers\SupervisionDistributionController::class, 'clear'])
                 ->name('supervisions.clear');
+            Route::post('/dates/{writtenExamYearDate}/supervisions/entfernte-zurueckholen', [\App\Http\Controllers\SupervisionDistributionController::class, 'entfernteZurueckholen'])
+                ->name('supervisions.entfernte-zurueckholen');
 
             // Terminspezifische Zusatz-Aufsichtstypen
             Route::post('/dates/{writtenExamYearDate}/supervisions/central-types', [\App\Http\Controllers\SupervisionDistributionController::class, 'storeCentralType'])

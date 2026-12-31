@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PdfInPortionen;
 use App\Models\ExamPeriod;
 use App\Models\ExternalApplicant;
 use App\Models\Room;
@@ -1864,15 +1865,14 @@ class ZusatzpruefungController extends Controller
 
         $year = $examPeriod->year ?? date('Y');
 
-        $pdf = Pdf::loadView('exports.zusatzpruef-niederschrift-pdf', [
-            'entries'    => $entries,
+        $pdf = PdfInPortionen::erzeugen('exports.zusatzpruef-niederschrift-pdf', 'entries', $entries, [
             'examPeriod' => $examPeriod,
             'school'     => $school,
-        ])->setPaper('a4', 'portrait');
+        ]);
 
         $filename = 'ZP_Niederschriften_' . $year . '_' . now()->format('Ymd_Hi') . '.pdf';
 
-        return $pdf->download($filename);
+        return PdfInPortionen::download($pdf, $filename);
     }
 
     public function exportMindestpunktePdf()

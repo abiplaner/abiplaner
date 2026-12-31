@@ -130,7 +130,8 @@
                 },
 
                 dispatchExport(url) {
-                    if (this.exportNewTab) window.open(url, '_blank');
+                    if (new URL(url, window.location.href).pathname.endsWith('-pdf')) window.pdfErzeugen(url);
+                    else if (this.exportNewTab) window.open(url, '_blank');
                     else window.location.href = url;
                 },
             }));
@@ -213,14 +214,14 @@
                         <div class="px-3 py-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wider bg-gray-50 border-t border-b mt-1">
                             Weitere Exporte
                         </div>
-                        <a href="{{ route('planning.export-students-pdf', $examPeriod) }}" target="_blank"
+                        <a href="{{ route('planning.export-students-pdf', $examPeriod) }}" data-pdf-stand target="_blank"
                            class="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700">
                             <svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 20 20">
                                 <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/>
                             </svg>
                             Schüler-Liste (PDF)
                         </a>
-                        <a href="{{ route('planning.export-teachers-pdf', $examPeriod) }}" target="_blank"
+                        <a href="{{ route('planning.export-teachers-pdf', $examPeriod) }}" data-pdf-stand target="_blank"
                            class="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700">
                             <svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 20 20">
                                 <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/>

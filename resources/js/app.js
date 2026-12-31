@@ -1,5 +1,6 @@
 import './bootstrap';
 import './actions';
+import './pdf';
 import './quill-editor';
 
 import Alpine from 'alpinejs';

@@ -40,6 +40,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\ErsteinrichtungErzwingen::class,
             // Einzelplatz-App: keine Anmeldemaske.
             \App\Http\Middleware\EinzelplatzAnmeldung::class,
+            // Fortschritt großer PDFs für die Anzeige im Browser.
+            \App\Http\Middleware\PdfStandMelden::class,
         ]);
 
         // Die CSP-Meldestelle bekommt ihren Rumpf vom Browser, nicht aus einem

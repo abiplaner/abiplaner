@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PdfInPortionen;
 use App\Models\ExamPeriod;
 use App\Services\CurrentExamPeriodService;
 use App\Models\ExamAssignment;
@@ -1915,15 +1916,14 @@ class PlanningController extends Controller
             }
         }
 
-        $pdf = Pdf::loadView('exports.exam-room-day-schedule-pdf', [
+        $pdf = PdfInPortionen::erzeugen('exports.exam-room-day-schedule-pdf', 'pages', $pages, [
             'examPeriod' => $examPeriod,
-            'pages'      => $pages,
             'school'     => $school,
-        ])->setPaper('a4', 'portrait');
+        ]);
 
         $filename = 'Raum-Tagespläne_' . $examPeriod->name . '_' . date('Y-m-d') . '.pdf';
 
-        return $pdf->download($filename);
+        return PdfInPortionen::download($pdf, $filename);
     }
 
     /**
@@ -2058,20 +2058,18 @@ class PlanningController extends Controller
                 ->all())
             ->all();
 
-        $pdf = PDF::loadView('exports.kolloquium-niederschrift-pdf', [
-            'assignments'      => $assignments,
+        $pdf = PdfInPortionen::erzeugen('exports.kolloquium-niederschrift-pdf', 'assignments', $assignments, [
             'examPeriod'       => $examPeriod,
             'school'           => $school,
             'globalPrepRooms'  => $globalPrepRooms,
             'dayPrepRoomsMap'  => $dayPrepRoomsMap,
             'couplingPartners' => $couplingPartners,
             'topicsByCourse'   => $topicsByCourse,
-        ]);
-
-        $pdf->setPaper('A3', 'landscape');
+        ], 4, 'A3', 'landscape');
 
         $year = $examPeriod->year ?? date('Y');
-        return $pdf->download("Niederschriften_Kolloquium_{$year}.pdf");
+
+        return PdfInPortionen::download($pdf, "Niederschriften_Kolloquium_{$year}.pdf");
     }
 
     /**
@@ -2630,15 +2628,14 @@ class PlanningController extends Controller
             }
         }
 
-        $pdf = Pdf::loadView('exports.vorbereitungsprotokoll-pdf', [
+        $pdf = PdfInPortionen::erzeugen('exports.vorbereitungsprotokoll-pdf', 'pages', $pages, [
             'examPeriod' => $examPeriod,
-            'pages'      => $pages,
             'school'     => $school,
-        ])->setPaper('a4', 'portrait');
+        ]);
 
         $filename = 'Vorbereitungsprotokoll_' . $examPeriod->name . '_' . date('Y-m-d') . '.pdf';
 
-        return $pdf->download($filename);
+        return PdfInPortionen::download($pdf, $filename);
     }
 
     /**
