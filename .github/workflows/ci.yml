@@ -148,6 +148,10 @@ jobs:
           composer install --no-interaction --prefer-dist --no-progress --no-scripts
           composer dump-autoload --no-interaction
 
+      - name: Schriften fuer die TCPDF-Ausdrucke bauen
+        # Sonst post-install-cmd, hier wegen --no-scripts eigens aufgerufen.
+        run: sh docker/build-tcpdf-fonts.sh
+
       - name: .env vorbereiten
         # Die Tenant-Suite biegt die Verbindung zur Laufzeit auf 'mysql' um
         # (TenantTestCase::setUp), liest die Zugangsdaten aber aus der .env.
