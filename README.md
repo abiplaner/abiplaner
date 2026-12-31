@@ -79,7 +79,8 @@ Compose-Profil `mariadb`, um alte Bestände zu übernehmen.
 
 ## Neue Version veröffentlichen
 
-1. Versionsnummer in `desktop/src-tauri/tauri.conf.json` **und** `desktop/src-tauri/Cargo.toml` erhöhen, committen.
+1. Versionsnummer in `desktop/src-tauri/tauri.conf.json`, `desktop/src-tauri/Cargo.toml`, `desktop/server/Cargo.toml` (samt beiden `Cargo.lock`)
+   und `config/abiplaner.php` erhöhen, committen.
 2. `git tag -a v1.2.3 -m "Was ist neu …"` und `git push origin v1.2.3` – der Text der Tag-Nachricht erscheint
    im Update-Dialog der App.
 3. GitHub Actions baut Windows, macOS (signiert, notarisiert) und Linux und legt einen **Release-Entwurf** an.

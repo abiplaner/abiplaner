@@ -12,7 +12,7 @@ dependencies = [
 
 [[package]]
 name = "abiplaner-server"
-version = "1.0.4"
+version = "1.1.0"
 dependencies = [
  "abiplaner-gemeinsam",
  "socket2",
