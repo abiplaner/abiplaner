@@ -41,8 +41,8 @@ function WarteAuf([string]$Url) {
     return $false
 }
 
-# Wie der Dienst artisan aufruft (umgebung() in dienst.rs), nur mit Ausgabe hier.
-function Artisan([string[]]$Argumente) {
+# PHP mit der Umgebung des Dienstes (umgebung() in dienst.rs), nur mit Ausgabe hier.
+function ServerPhp([string[]]$Argumente) {
     $env:APP_ENV = 'production'
     $env:APP_KEY = (Get-Content (Join-Path $Daten 'app-key') -Raw).Trim()
     $env:ABIPLANER_DATENBANK = Join-Path $Daten 'abiplaner.sqlite'
@@ -51,7 +51,7 @@ function Artisan([string[]]$Argumente) {
     $env:CACHE_STORE = 'file'
     $env:PHPRC = Join-Path $Programm 'laufzeit'
     Push-Location (Join-Path $Programm 'app')
-    try { return (& (Join-Path $Programm 'laufzeit\php.exe') artisan @Argumente --no-interaction --no-ansi | Out-String) }
+    try { return (& (Join-Path $Programm 'laufzeit\php.exe') @Argumente | Out-String) }
     finally {
         Pop-Location
         foreach ($v in 'APP_ENV', 'APP_KEY', 'ABIPLANER_DATENBANK', 'ABIPLANER_WINDOWS_DIENST', 'LARAVEL_STORAGE_PATH', 'CACHE_STORE', 'PHPRC') {
@@ -59,6 +59,7 @@ function Artisan([string[]]$Argumente) {
         }
     }
 }
+function Artisan([string[]]$Argumente) { return ServerPhp (@('artisan') + $Argumente + @('--no-interaction', '--no-ansi')) }
 
 try {
     if ($Vorgaenger) {
@@ -170,11 +171,43 @@ try {
     Write-Host "    $($Hinweis.Trim())"
     Ok 'Suche nach neuen Versionen erreicht abiplaner-bayern.de' ($Hinweis -match 'ist aktuell|Neue Version')
 
+    # Umzug: Sicherung vom Einzelplatz einspielen, Passwort setzen, anmelden
+    $Php = Join-Path $Programm 'laufzeit\php.exe'
+    $Probe = Join-Path $PSScriptRoot 'umzug-probe.php'
+    $App = Join-Path $Programm 'app'
+    $Ca = Join-Path $Daten 'https\abiplaner-ca.crt'
+    $Adresse = "https://${Name}:8443"
+    $Ablage = Join-Path $env:TEMP 'abiplaner-umzug'
+    New-Item -ItemType Directory -Force $Ablage | Out-Null
+    $Code = (Get-Content (Join-Path $Daten 'storage\app\private\einrichtungscode.txt') -Raw).Trim()
+    $env:PHPRC = Join-Path $Programm 'laufzeit'
+    & $Php $Probe umziehen $App $Ablage $Adresse $Code $Ca
+    Ok 'Umzug: Sicherung vom Einzelplatz eingespielt' ($LASTEXITCODE -eq 0)
+    Remove-Item Env:PHPRC
+    Write-Host (ServerPhp @($Probe, 'passwort', $App))
+    Ok 'Umzug: Passwort neu gesetzt' ($LASTEXITCODE -eq 0)
+    $env:PHPRC = Join-Path $Programm 'laufzeit'
+    & $Php $Probe anmelden $App $Adresse $Ca
+    Ok 'Umzug: Anmeldung am Schulserver' ($LASTEXITCODE -eq 0)
+    Remove-Item Env:PHPRC
+
+    # Grosses PDF: 200 Niederschriften mit den Grenzen des Windows-Servers
+    Write-Host (ServerPhp @($Probe, 'kolloquien', $App))
+    Ok '200 Kolloquien angelegt' ($LASTEXITCODE -eq 0)
+    $env:PHPRC = Join-Path $Programm 'laufzeit'
+    & $Php $Probe niederschriften $App $Adresse $Ca
+    Ok '200 Niederschriften in einem PDF' ($LASTEXITCODE -eq 0)
+    Remove-Item Env:PHPRC
+
     # Update ohne Angaben: Einstellungen, Daten und Zertifikat bleiben
     $Schluessel = Get-Content (Join-Path $Daten 'app-key') -Raw
     $Zertifikat = (Get-FileHash (Join-Path $Daten 'https\abiplaner-ca.crt')).Hash
     Ok 'Update' ((Installiere @()) -eq 0)
     Ok 'Update behaelt Adresse und Port' (WarteAuf "https://${Name}:8443/up")
+    $env:PHPRC = Join-Path $Programm 'laufzeit'
+    & $Php $Probe anmelden $App $Adresse $Ca
+    Ok 'Umgezogene Daten nach dem Update noch da' ($LASTEXITCODE -eq 0)
+    Remove-Item Env:PHPRC
     Ok 'Update behaelt den Schluessel' ((Get-Content (Join-Path $Daten 'app-key') -Raw) -eq $Schluessel)
     Ok 'Update behaelt das Stammzertifikat' ((Get-FileHash (Join-Path $Daten 'https\abiplaner-ca.crt')).Hash -eq $Zertifikat)
 
