@@ -22,7 +22,7 @@ Kurs.
 > Änderung in **allen Prüfungen dieses Kurses** nachgezogen. Schüler und
 > Prüfungen selbst bleiben unberührt.
 
-Zur Auswahl stehen bevorzugt Lehrkräfte mit passender Fakultas.
+Zur Auswahl stehen nur Lehrkräfte mit passender Fakultas (siehe *Lehrkräfte*).
 
 ## Beisitzer
 

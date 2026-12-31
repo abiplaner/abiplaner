@@ -76,6 +76,11 @@ class WrittenExamFormController extends Controller
             ];
         }
 
+        $fachausschuesseRows = [
+            ...$fachausschuesseRows,
+            ...app(\App\Services\ExterneFachausschuesse::class)->zeilen($examPeriod, 'written', $this->teacherLabel(...), '—'),
+        ];
+
         return view('written-exams.forms.index', compact(
             'yearDates', 'assignmentCounts', 'studentCounts', 'year', 'examPeriods', 'fachausschuesseRows'
         ));
@@ -499,6 +504,11 @@ class WrittenExamFormController extends Controller
                 'zweit'    => $this->teacherLabel($course->secondCorrector),
             ];
         }
+
+        $rows = [
+            ...$rows,
+            ...app(\App\Services\ExterneFachausschuesse::class)->zeilen($examPeriod, 'written', $this->teacherLabel(...), '—'),
+        ];
 
         $pdf = $this->buildFachausschuessePdf($rows, $examPeriod, $school);
         $filename = 'Fachausschuesse_' . $examPeriod->year . '.pdf';

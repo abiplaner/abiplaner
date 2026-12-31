@@ -167,36 +167,14 @@ class ZusatzpruefungController extends Controller
         $teachers = Teacher::active()->orderBy('shortcode')->get();
 
         // Lehrer mit Fakultas-IDs für gefilterte Prüfer-Auswahl im Drawer
-        // (analog CourseController – mit Äquivalenz-Mapping)
-        $subjectEquivalences = [
-            'WR'  => ['WR', 'Ww'],
-            'Smw' => ['Smw', 'Sm', 'Sw'],
-            'Fs'  => ['Fs', 'F'],
-        ];
-        $allSubjectsByCode = \App\Models\Subject::pluck('id', 'code')->toArray();
-        /** @var array<string, list<int>> $fakultasToExtraIds */
-        $fakultasToExtraIds = [];
-        foreach ($subjectEquivalences as $courseCode => $fakultasCodes) {
-            $courseSubjectId = $allSubjectsByCode[$courseCode] ?? null;
-            if (!$courseSubjectId) {
-                continue;
-            }
-            foreach ($fakultasCodes as $fCode) {
-                $fakultasToExtraIds[$fCode][] = (int) $courseSubjectId;
-            }
-        }
+        $lehrbefaehigung = app(\App\Services\LehrbefaehigungService::class);
         $teachersData = Teacher::active()->with('subjects')->orderBy('shortcode')->get()
-            ->map(function (\App\Models\Teacher $t) use ($fakultasToExtraIds): array {
-                $subjectIds = $t->subjects->pluck('id')->map(fn($id) => (int) $id)->toArray();
-                foreach ($t->subjects as $subj) {
-                    $extras     = $fakultasToExtraIds[$subj->code] ?? [];
-                    $subjectIds = array_values(array_unique(array_merge($subjectIds, $extras)));
-                }
+            ->map(function (\App\Models\Teacher $t) use ($lehrbefaehigung): array {
                 return [
                     'id'          => $t->id,
                     'shortcode'   => $t->shortcode,
                     'lastname'    => $t->lastname,
-                    'subject_ids' => $subjectIds,
+                    'subject_ids' => $lehrbefaehigung->fachIds($t),
                 ];
             })->values();
 

@@ -105,15 +105,25 @@ Die Kolloquien externer Bewerber werden **von der gewöhnlichen
 Kolloquiumsplanung mitgeplant** — sie erscheinen im Plan und in der
 Konflikterkennung wie eigene Prüflinge.
 
-Den **Beisitzer** tragen Sie unter *Abitur → Kurse* ein: Unter der Kursliste
-steht die Tabelle *Beisitzer für externe Bewerber*. Zur Wahl stehen die
-Lehrkräfte des Fachs außer dem Prüfer. Ist jemand zur selben Zeit schon als
-Prüfer oder Beisitzer eingeteilt, wird der Eintrag mit einer Meldung abgelehnt.
+**Prüfer und Beisitzer** tragen Sie unter *Abitur → Kurse* ein: Unter der
+Kursliste steht die Tabelle *Prüfer und Beisitzer für externe Bewerber*. Den
+Prüfer können Sie auch gleich in der Fächerwahl angeben; beide Stellen zeigen
+denselben Eintrag. Zur Wahl stehen nur Lehrkräfte mit der Fakultas des Fachs.
+Ist jemand zur selben Zeit schon als Prüfer oder Beisitzer eingeteilt, wird der
+Eintrag mit einer Meldung abgelehnt.
+
+> **Ohne Prüfer kein Termin.** Die automatische Planung lässt solche Prüfungen
+> aus und meldet, wie viele es sind.
+
+In den Listen der **Fachausschüsse** stehen die externen Bewerber je Fach in
+einer eigenen Zeile, etwa *extern D*. Bei schriftlichen Prüfungen bleiben die
+Korrektoren dort offen; sie werden für externe Bewerber nicht erfasst.
 
 Die **Niederschrift** erzeugen Sie wie bei den eigenen Prüflingen unter
 *Kolloquium → Niederschriften*, auch für vorgezogene Prüfungen. Auf dem Blatt
 stehen Fach und Anforderungsniveau, aber kein Kurs und kein Themenkatalog. Mit
-dem Kursfilter *extern* sehen Sie nur die externen Bewerber.
+dem Kursfilter *extern* sehen Sie nur die externen Bewerber. Fehlt jemand in der
+Liste, steht darüber, was noch zu tun ist: Fächerwahl, Prüfer oder Termin.
 
 ## Vorgezogene mündliche Prüfungen (§ 61 Abs. 4)
 

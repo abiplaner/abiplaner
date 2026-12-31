@@ -25,6 +25,30 @@ class BelegungLehrkraftService
             return "{$lehrkraft->shortcode} ist in dieser Prüfung schon Prüfer.";
         }
 
+        return $this->zurSelbenZeit($pruefung, $lehrkraft);
+    }
+
+    /**
+     * Warum kann diese Lehrkraft (oder niemand) in dieser Prüfung nicht Prüfer sein?
+     * null, wenn nichts entgegensteht.
+     */
+    public function hindernisAlsPruefer(StudentExam $pruefung, ?Teacher $lehrkraft): ?string
+    {
+        if ($lehrkraft === null) {
+            return ExamAssignment::query()->active()->where('student_exam_id', $pruefung->id)->exists()
+                ? 'Die Prüfung hat schon einen Termin und braucht deshalb einen Prüfer. Wählen Sie eine andere Lehrkraft oder nehmen Sie zuerst den Termin heraus.'
+                : null;
+        }
+
+        if ($pruefung->assessor_id === $lehrkraft->id) {
+            return "{$lehrkraft->shortcode} ist in dieser Prüfung schon Beisitzer.";
+        }
+
+        return $this->zurSelbenZeit($pruefung, $lehrkraft);
+    }
+
+    private function zurSelbenZeit(StudentExam $pruefung, Teacher $lehrkraft): ?string
+    {
         foreach (ExamAssignment::query()->active()->where('student_exam_id', $pruefung->id)->with('timeSlot')->get() as $termin) {
             $zeit = $this->zeit($termin);
             $grund = $zeit === null ? null : $this->belegt($lehrkraft->id, ...$zeit, ausser: $pruefung->id);

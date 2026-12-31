@@ -21,12 +21,13 @@ Die **Externe ID** darf nur einmal vergeben werden.
 ## Fakultas
 
 Hinter *Fächerliste öffnen* kreuzen Sie an, welche Fächer die Lehrkraft
-unterrichten darf. Die Fakultas steuert, wer in einem Fach als Prüfer, Beisitzer
-oder Kursleiter vorgeschlagen wird. Drei Gleichsetzungen sind fest eingebaut:
+unterrichten darf. Die Fakultas entscheidet, wer in einem Fach als Prüfer,
+Beisitzer oder Kursleiter zur Wahl steht. Fehlt jemand in einer Auswahl, fehlt
+meist hier das Fach. Drei Gleichsetzungen sind fest eingebaut:
 
-- **WR** deckt auch **Ww** ab,
-- **Smw** deckt **Sm** und **Sw** ab,
-- **Fs** deckt **F** ab.
+- Für **WR** genügt auch **Ww**,
+- für **Smw** genügt **Sm** oder **Sw**,
+- für **Fs** genügt **F**.
 
 ## Nur beim Bearbeiten
 
@@ -63,7 +64,8 @@ Die Übersicht aller Abwesenheiten lässt sich als PDF ausgeben.
 
 Der gelebte Weg. Aufbau der Datei und der Ablauf stehen im Kapitel *Geführte
 Importe*. Zwei Eigenheiten sind gut zu wissen: Bei mehreren Kürzeln in einer
-Zeile gilt **das letzte**, und Fächer, die es noch nicht gibt, werden angelegt.
+Zeile gilt **das letzte**. Fächer, die es unter *Stammdaten → Fächer* nicht gibt,
+markiert die Vorschau; sie werden nicht übernommen.
 
 ## Löschen
 

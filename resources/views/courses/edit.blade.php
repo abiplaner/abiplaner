@@ -89,16 +89,23 @@
                                 Erstprüfer / Kursleiter
                             </label>
                             <select id="teacher_id"
+                                    data-fach="{{ $course->subject_id }}"
+                                    data-gespeichert="{{ $course->teacher_id }}"
                                     name="teacher_id"
                                     class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                                 <option value="">-- Nicht zugewiesen --</option>
                                 @foreach($teachers as $teacher)
                                     <option value="{{ $teacher->id }}"
+                                            data-faecher="{{ implode(',', $lehrbefaehigung->fachIds($teacher)) }}"
                                             @if(old('teacher_id', $course->teacher_id) == $teacher->id) selected @endif>
                                         {{ $teacher->shortcode }} – {{ $teacher->lastname }}, {{ $teacher->firstname }}
                                     </option>
                                 @endforeach
                             </select>
+                            <p id="teacher_id-hinweis" hidden class="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                                Keine Lehrkraft vertritt dieses Fach.
+                                <a href="{{ route('teachers.index') }}" class="underline">Fakultas bei den Lehrkräften ergänzen</a>
+                            </p>
                         </div>
 
                         {{-- Zweitkorrektor --}}
@@ -107,16 +114,23 @@
                                 Zweitkorrektor
                             </label>
                             <select id="second_corrector_id"
+                                    data-fach="{{ $course->subject_id }}"
+                                    data-gespeichert="{{ $course->second_corrector_id }}"
                                     name="second_corrector_id"
                                     class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                                 <option value="">-- Nicht zugewiesen --</option>
                                 @foreach($teachers as $teacher)
                                     <option value="{{ $teacher->id }}"
+                                            data-faecher="{{ implode(',', $lehrbefaehigung->fachIds($teacher)) }}"
                                             @if(old('second_corrector_id', $course->second_corrector_id) == $teacher->id) selected @endif>
                                         {{ $teacher->shortcode }} – {{ $teacher->lastname }}, {{ $teacher->firstname }}
                                     </option>
                                 @endforeach
                             </select>
+                            <p id="second_corrector_id-hinweis" hidden class="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                                Keine Lehrkraft vertritt dieses Fach.
+                                <a href="{{ route('teachers.index') }}" class="underline">Fakultas bei den Lehrkräften ergänzen</a>
+                            </p>
                         </div>
 
                         {{-- Info-Box --}}
@@ -144,4 +158,17 @@
             </div>
         </div>
     </div>
+
+    @push('scripts')
+    <script @cspNonce>
+        // app.js ist ein Modul und erst zu DOMContentLoaded geladen.
+        document.addEventListener('DOMContentLoaded', () => {
+            const fach = document.getElementById('subject_id');
+            const filtern = () => ['teacher_id', 'second_corrector_id'].forEach(
+                (id) => window.nachFakultasFiltern(document.getElementById(id), fach.value));
+            fach.addEventListener('change', filtern);
+            filtern();
+        });
+    </script>
+    @endpush
 </x-app-layout>

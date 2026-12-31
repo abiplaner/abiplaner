@@ -31,7 +31,9 @@ class CoursesStatsSheet implements FromCollection, WithHeadings, WithTitle, With
     {
         $allExams = StudentExam::forAbiturStudentsOf($this->examPeriod)
             ->with(['course', 'examiner', 'secondCorrector', 'assessor'])
-            ->get();
+            ->get()
+            ->toBase()
+            ->concat(app(\App\Services\ExterneFachausschuesse::class)->pruefungen($this->examPeriod));
 
         // Alle Lehrer der Schule laden
         $teachers = Teacher::orderBy('lastname')->get()->keyBy('id');

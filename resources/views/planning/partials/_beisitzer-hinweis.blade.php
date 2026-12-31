@@ -1,4 +1,15 @@
-{{-- Kurse mit Kolloquien ohne Beisitzer. $ohneBeisitzer: Kurscode => Anzahl, $ohneBeisitzerExtern: Anzahl --}}
+{{-- Kurse mit Kolloquien ohne Beisitzer. $ohneBeisitzer: Kurscode => Anzahl, $ohneBeisitzerExtern, $ohnePrueferExtern: Anzahl --}}
+@if($ohnePrueferExtern > 0)
+    <div class="mb-3 bg-amber-50 border border-amber-300 rounded-lg p-4 text-left text-sm text-amber-900">
+        <p class="font-semibold">
+            {{ $ohnePrueferExtern === 1 ? '1 Prüfung' : $ohnePrueferExtern . ' Prüfungen' }} externer Bewerber {{ $ohnePrueferExtern === 1 ? 'hat' : 'haben' }} noch keinen Prüfer.
+        </p>
+        <p class="mt-1">Ohne Prüfer gibt es keinen Termin und keine Niederschrift.</p>
+        <p class="mt-2">
+            <a href="{{ route('courses.index') }}#externe-beisitzer" class="font-medium text-blue-700 hover:underline">Prüfer unter „Abitur → Kurse“ eintragen</a>
+        </p>
+    </div>
+@endif
 @php($ohneGesamt = $ohneBeisitzer->sum() + $ohneBeisitzerExtern)
 @if($ohneGesamt > 0)
     <div class="bg-amber-50 border border-amber-300 rounded-lg p-4 text-left text-sm text-amber-900">

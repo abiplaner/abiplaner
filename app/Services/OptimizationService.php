@@ -178,6 +178,8 @@ class OptimizationService
             $this->warnings = array_merge($this->warnings, $capacityCheck['warnings']);
         }
         
+        $this->warnenOhnePruefer($examPeriod);
+
         // Phase 2: Zeitslots und Räume laden
         // Modul 4.6 (Simulation): Ressourcen können als In-Memory-Collections
         // injiziert werden (Dry-Run mit hypothetischer Tage-/Slot-/Raum-Menge),
@@ -734,6 +736,28 @@ class OptimizationService
     }
 
     /**
+     * Prüfungen externer Bewerber entstehen aus der Fächerwahl, auch ohne
+     * Prüfer. Ohne ihn lässt sich kein Termin suchen; sie bleiben offen.
+     */
+    private function warnenOhnePruefer(ExamPeriod $examPeriod): void
+    {
+        $anzahl = StudentExam::imPruefungszeitraum($examPeriod)
+            ->whereDoesntHave('assignment')
+            ->where('exam_type', 'oral')
+            ->whereNull('examiner_id')
+            ->count();
+
+        if ($anzahl > 0) {
+            $this->warnings[] = [
+                'type' => 'examiner_missing',
+                'severity' => 'warning',
+                'message' => ($anzahl === 1 ? '1 Prüfung hat' : "{$anzahl} Prüfungen haben")
+                    . ' noch keinen Prüfer und deshalb keinen Termin bekommen. Prüfer externer Bewerber tragen Sie unter „Abitur → Kurse“ unterhalb der Kursliste ein.',
+            ];
+        }
+    }
+
+    /**
      * Prüft ob genügend Kapazität vorhanden ist
      * Da exam_week noch nicht gesetzt ist, teilen wir die Gesamtprüfungen auf 2 Wochen
      */
@@ -746,6 +770,7 @@ class OptimizationService
         // Reguläre und externe Prüflinge des Zeitraums (Modul 2.1)
         $query = StudentExam::imPruefungszeitraum($examPeriod)
         ->whereDoesntHave('assignment')
+        ->whereNotNull('examiner_id')
         ->where('exam_type', 'oral'); // NUR KOLLOQUIEN
         
         $totalExams = $query->count();
@@ -918,6 +943,7 @@ class OptimizationService
         $query = StudentExam::imPruefungszeitraum($examPeriod)
         ->whereDoesntHave('assignment')
         ->where('exam_type', 'oral') // NUR KOLLOQUIEN
+        ->whereNotNull('examiner_id') // ohne Prüfer kein Termin (warnenOhnePruefer())
         ->whereNull('coupling_id') // NUR ungekoppelte Prüfungen (gekoppelte wurden bereits in buildCouplingBlocks verarbeitet)
         ->with(['student', 'course.subject', 'examiner', 'externalExamSubject.subject', 'externalExamSubject.externalApplicant']);
         
@@ -1904,6 +1930,7 @@ class OptimizationService
         $unscheduledExams = StudentExam::imPruefungszeitraum($examPeriod)
         ->whereDoesntHave('assignment')
         ->where('exam_type', 'oral') // NUR KOLLOQUIEN
+        ->whereNotNull('examiner_id') // ohne Prüfer kein Termin (warnenOhnePruefer())
         ->whereNull('coupling_id') // Gekoppelte Prüfungen NIE einzeln planen (würde Kopplung zerreißen)
         ->whereNotIn('id', $alreadyScheduledExamIds) // Bereits in Blöcken geplante ausschließen
         ->with(['student', 'course.subject', 'examiner', 'externalExamSubject.subject', 'externalExamSubject.externalApplicant'])
@@ -2680,6 +2707,7 @@ class OptimizationService
         $unplanned = StudentExam::imPruefungszeitraum($examPeriod)
         ->whereDoesntHave('assignment')
         ->where('exam_type', 'oral')
+        ->whereNotNull('examiner_id')
         ->whereNotIn('id', $scheduledExamIds)
         ->with(['student', 'course', 'examiner', 'assessor', 'externalExamSubject.subject', 'externalExamSubject.externalApplicant'])
         ->get();

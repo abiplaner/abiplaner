@@ -29,7 +29,7 @@
             istErsatzschueler: {{ Js::from($externalApplicant->istErsatzschueler()) }},
             pruefUrl: {{ Js::from(route('external-applicants.subjects.pruefen', $externalApplicant)) }},
          })"
-         x-init="pruefen()">
+         x-init="pruefen(); wahl.forEach((_, i) => pruefereignungPruefen(i))">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
 
 
@@ -228,9 +228,11 @@
                                                  Mit einem x-for erzeugten Optionsbaum kommt der
                                                  Wert zu spät, das Feld bliebe leer — und beim
                                                  Speichern wäre die Zuweisung weg. Gefiltert wird
-                                                 beim Fachwechsel über data-faecher. --}}
+                                                 über data-faecher, beim Laden und beim Fachwechsel. --}}
                                             <div class="flex-1 min-w-[14rem]" x-show="!wahl[{{ $index }}].eingebracht">
                                                 <select id="pruefer-{{ $index }}" name="subjects[{{ $index }}][examiner_id]"
+                                                        data-fach="{{ $wahl[$index]['subject_id'] }}"
+                                                        data-gespeichert="{{ $wahl[$index]['examiner_id'] }}"
                                                         class="w-full py-1.5 text-sm rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300">
                                                     <option value="">-- später --</option>
                                                     @foreach ($teachers as $teacher)
@@ -241,6 +243,10 @@
                                                         </option>
                                                     @endforeach
                                                 </select>
+                                                <p id="pruefer-{{ $index }}-hinweis" hidden class="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                                                    Keine Lehrkraft vertritt dieses Fach.
+                                                    <a href="{{ route('teachers.index') }}" class="underline">Fakultas bei den Lehrkräften ergänzen</a>
+                                                </p>
                                             </div>
                                         @endif
 
@@ -342,28 +348,14 @@
 
                 /**
                  * Prüferliste auf die Fakultas des gewählten Fachs eingrenzen.
-                 *
-                 * Vertritt keine Lehrkraft das Fach, bleibt die vollständige
-                 * Liste stehen — sonst wäre die Zuweisung blockiert, obwohl der
-                 * Fachausschuss sie zulässt. Eine bereits gewählte Lehrkraft,
-                 * die das neue Fach nicht vertritt, wird zurückgesetzt.
+                 * Vor der Fachwahl ist das Feld leer und gesperrt. Dieselbe
+                 * Regel prüft der Server (LehrbefaehigungService).
                  */
                 pruefereignungPruefen(index) {
                     const feld = document.getElementById('pruefer-' + index);
                     if (!feld) return;
 
-                    const fachId = this.wahl[index]?.subject_id;
-                    const optionen = Array.from(feld.options).filter(o => o.value !== '');
-                    const passend = optionen.filter(
-                        o => (o.dataset.faecher ?? '').split(',').includes(String(fachId))
-                    );
-                    const sichtbar = passend.length > 0 ? passend : optionen;
-
-                    optionen.forEach(o => { o.hidden = !sichtbar.includes(o); });
-
-                    if (feld.selectedOptions[0]?.hidden) {
-                        feld.value = '';
-                    }
+                    window.nachFakultasFiltern(feld, this.wahl[index]?.subject_id, { sperren: true });
                 },
 
                 /**
@@ -378,7 +370,8 @@
                     const gewaehlt = this.leistungsfachOptionen.map(fach => fach.id);
 
                     Array.from(feld.options).forEach(option => {
-                        option.hidden = option.value !== '' && !gewaehlt.includes(Number(option.value));
+                        // disabled zusätzlich: Safari zeigt ausgeblendete Optionen trotzdem.
+                        option.hidden = option.disabled = option.value !== '' && !gewaehlt.includes(Number(option.value));
                     });
                 },
 
@@ -393,7 +386,8 @@
                     const gewaehlt = this.fremdsprachenOptionen.map(fach => fach.id);
 
                     Array.from(feld.options).forEach(option => {
-                        option.hidden = option.value !== '' && !gewaehlt.includes(Number(option.value));
+                        // disabled zusätzlich: Safari zeigt ausgeblendete Optionen trotzdem.
+                        option.hidden = option.disabled = option.value !== '' && !gewaehlt.includes(Number(option.value));
                     });
                 },
 

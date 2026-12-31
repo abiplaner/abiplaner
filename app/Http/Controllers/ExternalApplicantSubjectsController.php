@@ -54,7 +54,7 @@ class ExternalApplicantSubjectsController extends Controller
                     'id' => $teacher->id,
                     'name' => $teacher->full_name,
                     'shortcode' => $teacher->shortcode,
-                    'subject_ids' => $teacher->subjects->pluck('id')->toArray(),
+                    'subject_ids' => app(\App\Services\LehrbefaehigungService::class)->fachIds($teacher),
                     'subject_names' => $teacher->subjects->pluck('name')->toArray(),
                     'exam_count' => $examCount,
                 ];
@@ -196,6 +196,11 @@ class ExternalApplicantSubjectsController extends Controller
                     . implode(', ', $namen) . '.');
         }
 
+        $grund = $this->hindernisBeiPruefern($externalApplicant, $validated['subjects']);
+        if ($grund !== null) {
+            return redirect()->back()->withInput()->with('error', $grund);
+        }
+
         $leistungsfachId = $validated['leistungsfach_subject_id'];
 
         // Abgleichen, nicht löschen und neu anlegen. Seit student_exams über
@@ -239,7 +244,22 @@ class ExternalApplicantSubjectsController extends Controller
                 $fach = $vorhandene->get($subject->id);
 
                 if ($fach instanceof ExternalExamSubject) {
+                    // Bei schriftlichen Fächern hat die Maske kein Prüferfeld;
+                    // ein vorhandener Eintrag bleibt dann stehen.
+                    if ($felder['exam_part'] === 'part1_written' && $fach->exam_part === 'part1_written'
+                        && ! array_key_exists('examiner_id', $subjectData)) {
+                        unset($felder['examiner_id']);
+                    }
                     $fach->update($felder);
+
+                    // Auch bei noch unvollständiger Wahl: Die Prüfungen werden
+                    // dann nicht neu erzeugt, der Prüfer soll aber überall
+                    // derselbe sein.
+                    $pruefung = $fach->studentExam;
+                    if ($pruefung !== null && $pruefung->isOralExam() && array_key_exists('examiner_id', $felder) && $felder['exam_part'] === 'part2_oral') {
+                        $pruefung->update(['examiner_id' => $felder['examiner_id']]
+                            + ($felder['examiner_id'] !== null && $pruefung->assessor_id === (int) $felder['examiner_id'] ? ['assessor_id' => null] : []));
+                    }
                     $behalten[] = $fach->id;
 
                     continue;
@@ -291,6 +311,54 @@ class ExternalApplicantSubjectsController extends Controller
         return redirect()
             ->route('external-applicants.index')
             ->with('success', $message);
+    }
+
+    /**
+     * Darf jeder neu gewählte Prüfer das Fach prüfen, und hat er zur Zeit einer
+     * schon verplanten Prüfung keine andere? Dieselben Regeln wie in der Liste
+     * unter Abitur → Kurse. Was schon gespeichert ist, bleibt unbeanstandet.
+     *
+     * @param list<array<string, mixed>> $faecher
+     */
+    private function hindernisBeiPruefern(ExternalApplicant $bewerber, array $faecher): ?string
+    {
+        /** @var \Illuminate\Database\Eloquent\Collection<int, ExternalExamSubject> $vorhandene */
+        $vorhandene = $bewerber->examSubjects()->with(['studentExam', 'subject'])->get()->keyBy('subject_id');
+
+        foreach ($faecher as $eingabe) {
+            $fach = $vorhandene->get((int) $eingabe['subject_id']);
+            $neu = isset($eingabe['examiner_id']) ? (int) $eingabe['examiner_id'] : null;
+
+            if ($eingabe['exam_part'] !== 'part2_oral' || ($eingabe['ergebnis_quelle'] ?? null) === 'einbringung'
+                || $fach?->examiner_id === $neu) {
+                continue;
+            }
+
+            $lehrkraft = $neu !== null ? \App\Models\Teacher::with('subjects')->find($neu) : null;
+            if ($lehrkraft !== null
+                && ! app(\App\Services\LehrbefaehigungService::class)->darfPruefen($lehrkraft, (int) $eingabe['subject_id'])) {
+                $name = \App\Models\Subject::query()->whereKey($eingabe['subject_id'])->value('name');
+
+                return "{$lehrkraft->shortcode} hat keine Fakultas für {$name} und kann dort nicht prüfen. Die Fächerwahl wurde nicht gespeichert.";
+            }
+
+            $pruefung = $fach?->studentExam;
+            if ($pruefung === null || ! $pruefung->isOralExam()) {
+                continue;
+            }
+
+            // Wer bisher Beisitzer war und hier Prüfer wird, fällt dort heraus (siehe Dienst).
+            if ($lehrkraft !== null && $pruefung->assessor_id === $lehrkraft->id) {
+                continue;
+            }
+
+            $grund = app(\App\Services\BelegungLehrkraftService::class)->hindernisAlsPruefer($pruefung, $lehrkraft);
+            if ($grund !== null) {
+                return "{$pruefung->getSubjectLabel()}: {$grund} Die Fächerwahl wurde nicht gespeichert.";
+            }
+        }
+
+        return null;
     }
 
     /**

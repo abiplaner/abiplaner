@@ -10,6 +10,8 @@ Diese Seite trägt derzeit **einen** Block: **Fachausschüsse (Kolloquium)** —
 Tabelle *Kurs · Anzahl · Erstprüfer · Zweitprüfer* für den oben gewählten
 Jahrgang, als **PDF** und als **Excel**.
 
+Externe Bewerber folgen darunter, je Fach eine Zeile (*extern D*).
+
 Kurse ohne mündliche Prüfungen erscheinen nicht. Sind einem Kurs mehrere Prüfer
 zugeordnet, stehen sie mit ihrer jeweiligen Anzahl nebeneinander; fehlt ein
 Eintrag, steht ein Strich.

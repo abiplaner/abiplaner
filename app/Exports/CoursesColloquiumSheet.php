@@ -72,6 +72,11 @@ class CoursesColloquiumSheet extends DefaultValueBinder implements WithCustomVal
             ]);
         }
 
+        $kuerzel = fn (\App\Models\Teacher $t): string => (string) $t->shortcode;
+        foreach (app(\App\Services\ExterneFachausschuesse::class)->zeilen($this->examPeriod, 'oral', $kuerzel, '---') as $zeile) {
+            $rows->push(array_values($zeile));
+        }
+
         $this->dataRowCount = $rows->count();
         return $rows;
     }

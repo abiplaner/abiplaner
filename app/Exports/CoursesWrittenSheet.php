@@ -62,6 +62,11 @@ class CoursesWrittenSheet extends DefaultValueBinder implements WithCustomValueB
             ]);
         }
 
+        $kuerzel = fn (\App\Models\Teacher $t): string => (string) $t->shortcode;
+        foreach (app(\App\Services\ExterneFachausschuesse::class)->zeilen($this->examPeriod, 'written', $kuerzel, '---') as $zeile) {
+            $rows->push(array_values($zeile));
+        }
+
         $this->dataRowCount = $rows->count();
         return $rows;
     }

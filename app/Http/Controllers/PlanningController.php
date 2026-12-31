@@ -310,8 +310,14 @@ class PlanningController extends Controller
             ->whereNull('assessor_id')
             ->externeNichtAbgebrochen()
             ->count();
+        $ohnePrueferExtern = StudentExam::imPruefungszeitraum($examPeriod)
+            ->where('exam_type', 'oral')
+            ->whereNull('examiner_id')
+            ->externeNichtAbgebrochen()
+            ->count();
 
         return view('planning.index', compact(
+            'ohnePrueferExtern',
             'ohneBeisitzer',
             'ohneBeisitzerExtern',
             'examPeriod',
@@ -364,7 +370,9 @@ class PlanningController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Für diese Prüfung ist noch kein Prüfer eingetragen. '
-                    . 'Bitte tragen Sie zuerst einen Prüfer ein, dann lässt sich der Termin verplanen.',
+                    . ($studentExam->isExternalApplicant()
+                        ? 'Tragen Sie ihn unter „Abitur → Kurse“ unterhalb der Kursliste ein, dann lässt sich der Termin verplanen.'
+                        : 'Bitte tragen Sie zuerst einen Prüfer ein, dann lässt sich der Termin verplanen.'),
             ], 422);
         }
 
@@ -1965,7 +1973,10 @@ class PlanningController extends Controller
             ->leftJoin('time_slots', 'exam_assignments.time_slot_id', '=', 'time_slots.id')
             ->where(fn ($q) => $q
                 ->where(fn ($schueler) => $schueler
-                    ->whereNotNull('exam_assignments.time_slot_id')
+                    // Nachtermine außerhalb der Prüfungswochen haben keinen Zeitslot.
+                    ->where(fn ($t) => $t->whereNotNull('exam_assignments.time_slot_id')
+                        ->orWhere(fn ($n) => $n->whereNotNull('exam_assignments.free_date')
+                            ->where('exam_assignments.status', '!=', 'cancelled')))
                     ->whereHas('studentExam.student', fn ($s) => $s->where('exam_period_id', $examPeriod->id)))
                 ->orWhere(fn ($extern) => $extern
                     ->where('exam_assignments.status', '!=', 'cancelled')
@@ -1996,7 +2007,25 @@ class PlanningController extends Controller
 
         $assignments = $this->niederschriftPruefungen($examPeriod)->get();
 
-        return view('planning.niederschrift-auswahl', compact('assignments', 'examPeriod'));
+        // Welche mündlichen Prüfungen fehlen in der Liste, und woran liegt es?
+        $fehlende = StudentExam::imPruefungszeitraum($examPeriod)
+            ->where('exam_type', 'oral')
+            ->whereNotIn('id', $assignments->pluck('student_exam_id'))
+            ->where(fn ($q) => $q->whereNull('external_exam_subject_id')
+                ->orWhere(fn ($e) => $e->externeNichtAbgebrochen()))
+            ->with(['student', 'course', 'externalExamSubject.subject', 'externalExamSubject.externalApplicant'])
+            ->get()
+            ->sortBy(fn (StudentExam $p): string => $p->getStudentName() . ' ' . $p->getSubjectLabel());
+        [$ohnePruefer, $ohneTermin] = $fehlende->partition(fn (StudentExam $p): bool => $p->examiner_id === null);
+        $ohneFaecherwahl = ExternalApplicant::where('exam_period_id', $examPeriod->id)
+            ->whereNull('abgebrochen_am')
+            ->whereDoesntHave('examSubjects.studentExam')
+            ->orderBy('last_name')->orderBy('first_name')
+            ->get();
+
+        return view('planning.niederschrift-auswahl', compact(
+            'assignments', 'examPeriod', 'ohnePruefer', 'ohneTermin', 'ohneFaecherwahl'
+        ));
     }
 
     /**

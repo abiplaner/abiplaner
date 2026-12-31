@@ -123,7 +123,10 @@ class OralExamFormController extends Controller
             ];
         }
 
-        return $fachausschuesseRows;
+        return [
+            ...$fachausschuesseRows,
+            ...app(\App\Services\ExterneFachausschuesse::class)->zeilen($examPeriod, 'oral', $this->teacherLabel(...), '—'),
+        ];
     }
 
     /**

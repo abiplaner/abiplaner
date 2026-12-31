@@ -70,6 +70,34 @@
     <div class="py-6" x-data="niederschriftAuswahl({{ json_encode($alpineRows) }})">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
+            {{-- Was fehlt in der Liste, und was ist der nächste Schritt? --}}
+            @if($ohnePruefer->isNotEmpty() || $ohneTermin->isNotEmpty() || $ohneFaecherwahl->isNotEmpty())
+            <div class="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                <p class="font-semibold">Nicht in der Liste, weil noch etwas fehlt:</p>
+                @foreach([
+                    [$ohneFaecherwahl, 'Externe Bewerber ohne vollständige Fächerwahl', route('external-applicants.index'), 'Fächer wählen'],
+                    [$ohnePruefer, 'Prüfungen ohne Prüfer', route('courses.index') . '#externe-beisitzer', 'Prüfer eintragen'],
+                    [$ohneTermin, 'Prüfungen ohne Termin', route('planning.index'), 'Zur Planung'],
+                ] as [$liste, $was, $ziel, $schritt])
+                    @if($liste->isNotEmpty())
+                    <details class="mt-2" @if($liste->count() <= 8) open @endif>
+                        <summary class="cursor-pointer">
+                            {{ $was }}: <strong>{{ $liste->count() }}</strong>
+                            <a href="{{ $ziel }}" class="ml-2 font-medium text-blue-700 hover:underline">{{ $schritt }}</a>
+                        </summary>
+                        <ul class="mt-1 ml-5 list-disc max-h-40 overflow-y-auto">
+                            @foreach($liste as $eintrag)
+                                <li>{{ $eintrag instanceof \App\Models\StudentExam
+                                    ? $eintrag->getStudentName() . ' – ' . $eintrag->getSubjectLabel() . ($eintrag->isExternalApplicant() ? ' (extern)' : '')
+                                    : $eintrag->last_name . ', ' . $eintrag->first_name }}</li>
+                            @endforeach
+                        </ul>
+                    </details>
+                    @endif
+                @endforeach
+            </div>
+            @endif
+
             {{-- Filter-Leiste --}}
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -269,7 +297,7 @@
                     <svg class="w-10 h-10 mx-auto mb-2 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
-                    Keine Prüfungen gefunden – bitte Filter anpassen
+                    {{ $assignments->isEmpty() ? 'Noch hat keine Prüfung einen Termin.' : 'Keine Prüfungen gefunden – bitte Filter anpassen' }}
                 </div>
             </div>
 

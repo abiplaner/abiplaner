@@ -265,6 +265,7 @@ Route::middleware($middleware)->group(function () {
         Route::put('/courses/{course}', [CourseController::class, 'update'])->name('courses.update');
         Route::post('/courses/{course}/assign-assessor', [CourseController::class, 'assignAssessor'])->name('courses.assign-assessor');
         Route::post('/courses/{course}/assign-second-corrector', [CourseController::class, 'assignSecondCorrector'])->name('courses.assign-second-corrector');
+        Route::post('/student-exams/{studentExam}/assign-examiner', [CourseController::class, 'assignExaminerToExternal'])->name('student-exams.assign-examiner');
         Route::post('/student-exams/{studentExam}/assign-assessor', [CourseController::class, 'assignAssessorToStudent'])->name('student-exams.assign-assessor');
         Route::post('/student-exams/{studentExam}/assign-second-corrector', [CourseController::class, 'assignSecondCorrectorToStudent'])->name('student-exams.assign-second-corrector');
         Route::patch('/courses/{course}/update-teacher', [CourseController::class, 'updateTeacher'])->name('courses.update-teacher');

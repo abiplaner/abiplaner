@@ -56,6 +56,10 @@ class FachausschuesseExport extends DefaultValueBinder implements
             ]);
         }
 
+        foreach (app(\App\Services\ExterneFachausschuesse::class)->zeilen($this->examPeriod, 'written', $this->teacherLabel(...), '—') as $zeile) {
+            $rows->push(array_values($zeile));
+        }
+
         $this->dataRowCount = $rows->count();
         return $rows;
     }

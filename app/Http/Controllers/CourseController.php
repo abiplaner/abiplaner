@@ -7,6 +7,9 @@ use App\Models\Course;
 use App\Models\StudentExam;
 use App\Models\Teacher;
 use App\Services\BelegungLehrkraftService;
+use App\Services\ExterneFachausschuesse;
+use App\Services\LehrbefaehigungService;
+use Illuminate\Support\Facades\DB;
 use App\Services\CurrentExamPeriodService;
 use Illuminate\Http\Request;
 
@@ -144,49 +147,18 @@ class CourseController extends Controller
             }
         }
 
-        // Äquivalenz-Mapping: Fach-Code des Kurses → qualifizierende Fakultas-Codes
-        // Gemäß bayerischer Schulordnung:
-        // - Wirtschaft/Recht (WR) kann von Lehrern mit Fakultas Wirtschaftswiss. (Ww) betreut werden
-        // - Sport männl./weibl. (Smw) kann von Sm- und Sw-Lehrern betreut werden
-        // - Französisch spätbeginnend (Fs) kann von F-Lehrern betreut werden
-        $subjectEquivalences = [
-            'WR'  => ['WR', 'Ww'],
-            'Smw' => ['Smw', 'Sm', 'Sw'],
-            'Fs'  => ['Fs', 'F'],
-        ];
-
-        // Alle Fächer nach Code laden, um IDs aufzulösen (zentrale DB)
-        $allSubjectsByCode = \App\Models\Subject::pluck('id', 'code')->toArray();
-
-        // Umgekehrtes Mapping: Fakultas-Code → zusätzliche Kurs-Fach-IDs
-        /** @var array<string, list<int>> $fakultasToExtraIds */
-        $fakultasToExtraIds = [];
-        foreach ($subjectEquivalences as $courseCode => $fakultasCodes) {
-            $courseSubjectId = $allSubjectsByCode[$courseCode] ?? null;
-            if (!$courseSubjectId) {
-                continue;
-            }
-            foreach ($fakultasCodes as $fCode) {
-                $fakultasToExtraIds[$fCode][] = (int) $courseSubjectId;
-            }
-        }
+        $lehrbefaehigung = app(LehrbefaehigungService::class);
 
         // Get all teachers with their subject qualifications (incl. Äquivalenzen)
         $teachers = \App\Models\Teacher::active()->with('subjects')
             ->orderBy('shortcode')
             ->get()
-            ->map(function ($teacher) use ($workloadMap, $fakultasToExtraIds) {
-                $subjectIds = $teacher->subjects->pluck('id')->map(fn($id) => (int) $id)->toArray();
-                // Äquivalente Kurs-Fach-IDs ergänzen
-                foreach ($teacher->subjects as $subject) {
-                    $extras = $fakultasToExtraIds[$subject->code] ?? [];
-                    $subjectIds = array_values(array_unique(array_merge($subjectIds, $extras)));
-                }
+            ->map(function ($teacher) use ($workloadMap, $lehrbefaehigung) {
                 return [
                     'id' => $teacher->id,
                     'name' => $teacher->lastname . ', ' . $teacher->firstname,
                     'shortcode' => $teacher->shortcode,
-                    'subject_ids' => $subjectIds,
+                    'subject_ids' => $lehrbefaehigung->fachIds($teacher),
                     'workload' => $workloadMap[$teacher->id] ?? 0,
                 ];
             });
@@ -200,9 +172,10 @@ class CourseController extends Controller
     public function edit(Course $course): \Illuminate\View\View
     {
         $subjects = \App\Models\Subject::orderBy('sort_order')->orderBy('name')->get();
-        $teachers = \App\Models\Teacher::active()->orderBy('lastname')->orderBy('firstname')->get();
+        $teachers = \App\Models\Teacher::active()->with('subjects')->orderBy('lastname')->orderBy('firstname')->get();
+        $lehrbefaehigung = app(LehrbefaehigungService::class);
 
-        return view('courses.edit', compact('course', 'subjects', 'teachers'));
+        return view('courses.edit', compact('course', 'subjects', 'teachers', 'lehrbefaehigung'));
     }
 
     /**
@@ -402,6 +375,10 @@ class CourseController extends Controller
         $lehrkraft = Teacher::find($validated['assessor_id'] ?? null);
         if ($studentExam->isExternalApplicant() && $lehrkraft instanceof Teacher) {
             $grund = app(BelegungLehrkraftService::class)->hindernisAlsBeisitzer($studentExam, $lehrkraft);
+            $fachId = (int) $studentExam->externalExamSubject?->subject_id;
+            if ($grund === null && ! app(LehrbefaehigungService::class)->darfPruefen($lehrkraft, $fachId)) {
+                $grund = "{$lehrkraft->shortcode} hat keine Fakultas für dieses Fach.";
+            }
             if ($grund !== null) {
                 return response()->json(['success' => false, 'message' => $grund], 422);
             }
@@ -415,6 +392,35 @@ class CourseController extends Controller
                 ? 'Beisitzer erfolgreich zugeordnet.' 
                 : 'Beisitzer erfolgreich entfernt.',
         ]);
+    }
+
+    /**
+     * Den Prüfer eines externen Bewerbers eintragen. Er steht zweimal: in der
+     * Fächerwahl, aus der die Prüfungen entstehen, und an der Prüfung selbst.
+     */
+    public function assignExaminerToExternal(Request $request, StudentExam $studentExam): \Illuminate\Http\JsonResponse
+    {
+        $fach = $studentExam->externalExamSubject;
+        abort_unless($fach !== null && $studentExam->isOralExam(), 404);
+
+        $validated = $request->validate(['examiner_id' => 'nullable|exists:teachers,id']);
+        $lehrkraft = Teacher::with('subjects')->find($validated['examiner_id'] ?? null);
+
+        $grund = app(BelegungLehrkraftService::class)->hindernisAlsPruefer($studentExam, $lehrkraft);
+        if ($grund === null && $lehrkraft instanceof Teacher
+            && ! app(LehrbefaehigungService::class)->darfPruefen($lehrkraft, (int) $fach->subject_id)) {
+            $grund = "{$lehrkraft->shortcode} hat keine Fakultas für dieses Fach.";
+        }
+        if ($grund !== null) {
+            return response()->json(['success' => false, 'message' => $grund], 422);
+        }
+
+        DB::transaction(function () use ($fach, $studentExam, $lehrkraft): void {
+            $fach->update(['examiner_id' => $lehrkraft?->id]);
+            $studentExam->update(['examiner_id' => $lehrkraft?->id]);
+        });
+
+        return response()->json(['success' => true, 'message' => 'Prüfer gespeichert.']);
     }
 
     /**
@@ -575,6 +581,18 @@ class CourseController extends Controller
             ->filter()
             ->values();
 
+        $externe = app(ExterneFachausschuesse::class);
+        $kuerzel = fn (Teacher $t): string => (string) $t->shortcode;
+        foreach ($externe->zeilen($examPeriod, 'written', $kuerzel, '') as $zeile) {
+            $writtenCourses->push([
+                'course_code'       => $zeile['kurs'],
+                'written_count'     => $zeile['anzahl'],
+                'teacher_name'      => $zeile['erst'],
+                'teacher_shortcode' => $zeile['erst'],
+                'second_correctors' => collect($zeile['zweit'] !== '' ? [['shortcode' => $zeile['zweit'], 'count' => $zeile['anzahl']]] : []),
+            ]);
+        }
+
         // ---- 2. Kolloquien ----
         $oralCourses = \App\Models\Course::where('exam_period_id', $examPeriod->id)->derStufe('13')
             ->with(['studentExams' => fn ($q) => $q->derStufe('13'), 'subject', 'teacher', 'studentExams.assessor'])
@@ -610,10 +628,21 @@ class CourseController extends Controller
             ->filter()
             ->values();
 
+        foreach ($externe->zeilen($examPeriod, 'oral', $kuerzel, '') as $zeile) {
+            $oralCourses->push([
+                'course_code'       => $zeile['kurs'],
+                'oral_count'        => $zeile['anzahl'],
+                'teacher_shortcode' => $zeile['erst'],
+                'assessor_str'      => $zeile['zweit'],
+            ]);
+        }
+
         // ---- 3. Prüfungsstatistik ----
         $allExams = \App\Models\StudentExam::forAbiturStudentsOf($examPeriod)
             ->with(['examiner', 'secondCorrector', 'assessor'])
-            ->get();
+            ->get()
+            ->toBase()
+            ->concat($externe->pruefungen($examPeriod));
 
         $statsRaw = [];
         foreach ($allExams as $exam) {

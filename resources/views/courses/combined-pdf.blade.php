@@ -91,7 +91,7 @@
 </table>
 
 <div class="summary">
-    <strong>Gesamt:</strong> {{ $writtenCourses->count() }} Kurse &nbsp;|&nbsp;
+    <strong>Gesamt:</strong> {{ $writtenCourses->count() }} Fachausschüsse &nbsp;|&nbsp;
     <strong>Schriftliche Prüfungen:</strong> {{ $writtenCourses->sum('written_count') }}
 </div>
 
@@ -134,7 +134,7 @@
 </table>
 
 <div class="summary">
-    <strong>Gesamt:</strong> {{ $oralCourses->count() }} Kurse &nbsp;|&nbsp;
+    <strong>Gesamt:</strong> {{ $oralCourses->count() }} Fachausschüsse &nbsp;|&nbsp;
     <strong>Kolloquien:</strong> {{ $oralCourses->sum('oral_count') }}
 </div>
 
