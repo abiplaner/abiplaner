@@ -502,6 +502,9 @@
                     
                 </div>
             </div>
+            @if($externeKolloquien->isNotEmpty())
+                @include('courses._externe-beisitzer')
+            @endif
         </div>
     </div>
 

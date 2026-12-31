@@ -130,23 +130,28 @@ body {
 
 @foreach($assignments as $assignment)
 @php
-    $student      = $assignment->studentExam?->student;
+    $pruefung     = $assignment->studentExam;
+    // Externe Bewerber haben weder Kurs noch Themenkatalog; beides fehlt dann auf dem Blatt.
+    $extern       = $pruefung?->isExternalApplicant() ?? false;
+    $prueflingLbl = $extern ? 'Bewerber/in' : 'Schüler/in';
     $course       = $assignment->studentExam?->course;
-    $subject      = $course?->subject;
+    $subject      = $pruefung?->fachAusKatalog();
     $examiner     = $assignment->studentExam?->examiner;
     $assessor     = $assignment->studentExam?->assessor;
     $slot         = $assignment->timeSlot;
 
-    $nachname     = $student?->lastname  ?? '–';
-    $vorname      = $student?->firstname ?? '–';
+    $nachname     = $pruefung?->prueflingsNachname() ?? '–';
+    $vorname      = $pruefung?->prueflingsVorname() ?? '–';
     $subjectName  = $subject?->name      ?? '–';
     $courseCode   = $course?->course_code ?? '–';
-    $level        = $course?->level       ?? null;
+    $level        = $pruefung?->getLevel();
 
-    $datumStr     = $slot?->date ? \Carbon\Carbon::parse($slot->date)->format('d.m.Y') : '–';
-    $examStart    = $slot?->exam_start_time ? substr((string)$slot->exam_start_time, 0, 5) : '–';
-    $examEnd      = $slot?->exam_end_time   ? substr((string)$slot->exam_end_time, 0, 5)   : '–';
-    $woche        = $assignment->exam_week ?? '–';
+    // Vorgezogene Prüfungen haben keinen Zeitslot, sondern free_date und free_time_*
+    $tag          = $slot?->date ?? $assignment->free_date;
+    $datumStr     = $tag ? \Carbon\Carbon::parse($tag)->format('d.m.Y') : '–';
+    $examStart    = substr((string) ($slot?->exam_start_time ?? $assignment->free_time_start), 0, 5) ?: '–';
+    $examEnd      = substr((string) ($slot?->exam_end_time ?? $assignment->free_time_end), 0, 5) ?: '–';
+    $woche        = $slot !== null ? ($assignment->exam_week ?? '–') : '–';
 
     // Amtsbezeichnung: geschlechtsspezifische Form via Teacher::genderedTitle()
     $examinerName = $examiner
@@ -160,9 +165,9 @@ body {
     $examRoom = $assignment->examRoom?->room_number ?? '–';
 
     // Vorbereitungsraum aus OralExamDayRoom (tag-spezifisch hat Vorrang)
-    $slotDateStr = $slot?->date ? \Carbon\Carbon::parse($slot->date)->format('Y-m-d') : null;
+    $slotDateStr = $tag ? \Carbon\Carbon::parse($tag)->format('Y-m-d') : null;
     $dayPrep     = $slotDateStr ? ($dayPrepRoomsMap[$slotDateStr] ?? null) : null;
-    $prepRooms   = $dayPrep ?? $globalPrepRooms;
+    $prepRooms   = $dayPrep ?? ($slot !== null ? $globalPrepRooms : []);
     $prepRoom    = !empty($prepRooms) ? implode(', ', $prepRooms) : '–';
 
     // Sprachen-Formular: Fächer mit sprachlichem Bewertungsraster
@@ -175,7 +180,7 @@ body {
         'grundlegend', 'gA'                  => 'grundlegend',
         default                               => $level,
     };
-    $fachStr      = $subjectName . ($levelDisplay ? ' (' . $levelDisplay . ')' : '') . ' · ' . $courseCode;
+    $fachStr      = $subjectName . ($levelDisplay ? ' (' . $levelDisplay . ')' : '') . ($extern ? '' : ' · ' . $courseCode);
     $year         = $examPeriod->year ?? date('Y');
     $isLast       = $loop->last;
     $schoolName   = $school?->name ?? '';
@@ -206,7 +211,7 @@ body {
 {{-- ── LINKS: Seite 4 – Fragen/Antworten (Rückdeckel) ─────────────── --}}
 <td class="panel">
     <div style="font-size:7.5pt; margin-bottom:1.5mm;">
-        Schüler/in:&#160;<span class="bold">{{ $nachname }}, {{ $vorname }}</span>
+        {{ $prueflingLbl }}:&#160;<span class="bold">{{ $nachname }}, {{ $vorname }}</span>
     </div>
     <div style="font-size:7.5pt; font-weight:bold; margin-bottom:1mm;">
         Fragen / Antworten&#160;<span style="font-weight:normal; font-size:7pt;">(Fortsetzung)</span>
@@ -246,11 +251,11 @@ body {
 
     <table class="data-tbl">
         <tr>
-            <td class="lbl">Schüler/in:</td>
+            <td class="lbl">{{ $prueflingLbl }}:</td>
             <td class="val filled">{{ $nachname }}, {{ $vorname }}</td>
         </tr>
         <tr>
-            <td class="lbl">Prüfungsfach / Kurs:</td>
+            <td class="lbl">{{ $extern ? 'Prüfungsfach:' : 'Prüfungsfach / Kurs:' }}</td>
             <td class="val filled">{{ $fachStr }}</td>
         </tr>
         <tr>
@@ -333,7 +338,7 @@ body {
 {{-- ── LINKS: Seite 2 – Prüfungsteil 1 ──────────────────────────── --}}
 <td class="panel">
     <div style="font-size:7.5pt; margin-bottom:1mm;">
-        Schüler/in:&#160;<span class="bold">{{ $nachname }}, {{ $vorname }}</span>
+        {{ $prueflingLbl }}:&#160;<span class="bold">{{ $nachname }}, {{ $vorname }}</span>
     </div>
     <div class="pruefteil-hd">Niederschrift über die Colloquiumsprüfung {{ $year }}</div>
     <div class="teil-label">Prüfungsteil&#160;1</div>
@@ -399,7 +404,7 @@ body {
 {{-- ── RECHTS: Seite 3 – Prüfungsteil 2 ─────────────────────────── --}}
 <td class="panel panel-right">
     <div style="font-size:7.5pt; margin-bottom:1mm;">
-        Schüler/in:&#160;<span class="bold">{{ $nachname }}, {{ $vorname }}</span>
+        {{ $prueflingLbl }}:&#160;<span class="bold">{{ $nachname }}, {{ $vorname }}</span>
     </div>
     <div class="pruefteil-hd">Niederschrift über die Colloquiumsprüfung {{ $year }}</div>
     <div class="teil-label">Prüfungsteil&#160;2</div>

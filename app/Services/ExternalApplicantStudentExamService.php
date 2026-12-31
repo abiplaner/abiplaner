@@ -84,6 +84,14 @@ class ExternalApplicantStudentExamService
                     // dazu; der schriftliche Termin wird ohnehin neu gesetzt.
                     if ($vorhandene->exam_type !== $daten['exam_type']) {
                         $vorhandene->assignments()->delete();
+                        $daten['assessor_id'] = null;
+                    }
+
+                    // Der Beisitzer steht nur an der Prüfung und bleibt beim
+                    // erneuten Speichern der Fächerwahl stehen – außer er ist
+                    // dort jetzt als Prüfer eingetragen.
+                    if ($vorhandene->assessor_id !== null && $vorhandene->assessor_id === $daten['examiner_id']) {
+                        $daten['assessor_id'] = null;
                     }
 
                     $vorhandene->update($daten);
@@ -128,7 +136,6 @@ class ExternalApplicantStudentExamService
             'student_id' => null,   // Externe haben keinen Schülerdatensatz
             'course_id' => null,    // und keinen Kurs
             'examiner_id' => $fach->examiner_id,
-            'assessor_id' => null,  // wird bei der Planung zugewiesen
             'exam_type' => $schriftlich ? 'written' : 'oral',
             'coupling_id' => null,  // kann später für eine Kopplung gesetzt werden
             'written_exam_year_date_id' => null,

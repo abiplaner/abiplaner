@@ -230,7 +230,7 @@ td.td-check {
                     $s = $a->studentExam->student;
                     if ($s) return $s->lastname . ',' . $s->firstname;
                     $ext = $a->studentExam->externalExamSubject->externalApplicant ?? null;
-                    return $ext ? $ext->lastname . ',' . $ext->firstname : 'zzz';
+                    return $ext ? $ext->last_name . ',' . $ext->first_name : 'zzz';
                 });
                 $slotTime = fmtTime($slot->exam_start_time) . '–' . fmtTime($slot->exam_end_time);
                 $first    = true;
@@ -248,14 +248,14 @@ td.td-check {
                         $student  = $se->student;
                         $examiner = $se->examiner;
                         $assessor = $se->assessor;
-                        $subject  = $se->course->subject ?? null;
+                        $subject  = $se->fachAusKatalog();
 
                         if ($student) {
                             $studentName = $student->lastname . ', ' . $student->firstname;
                         } else {
                             $ext = $se->externalExamSubject->externalApplicant ?? null;
                             $studentName = $ext
-                                ? $ext->lastname . ', ' . $ext->firstname . ' (extern)'
+                                ? $ext->full_name . ' (extern)'
                                 : '— extern —';
                         }
 

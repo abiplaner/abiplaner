@@ -169,13 +169,15 @@ class ValidationService
     
     /**
      * Prüft Lehrer-Doppelbelegungen zur gleichen Zeit
+     *
+     * Hier und in den folgenden Prüfungen kommt der Zeitraum vom Zeitslot:
+     * Über `students` fehlten die Prüfungen externer Bewerber.
      */
     private function validateTeacherTimeSlotConflicts(ExamPeriod $examPeriod, array &$errors): void
     {
         // Konflikte als Beisitzer
         $assessorConflicts = DB::table('exam_assignments as ea1')
             ->join('student_exams as se1', 'ea1.student_exam_id', '=', 'se1.id')
-            ->join('students as s1', 'se1.student_id', '=', 's1.id')
             ->join('exam_assignments as ea2', function($join) {
                 $join->on('ea1.time_slot_id', '=', 'ea2.time_slot_id')
                      ->on('ea1.id', '!=', 'ea2.id');
@@ -186,7 +188,7 @@ class ValidationService
             })
             ->join('teachers', 'se1.assessor_id', '=', 'teachers.id')
             ->join('time_slots', 'ea1.time_slot_id', '=', 'time_slots.id')
-            ->where('s1.exam_period_id', $examPeriod->id)
+            ->where('time_slots.exam_period_id', $examPeriod->id)
             ->where('se1.exam_type', 'oral') // Nur mündliche Prüfungen
             ->where('se2.exam_type', 'oral') // Nur mündliche Prüfungen
             ->whereNotNull('se1.assessor_id')
@@ -211,7 +213,6 @@ class ValidationService
         // Konflikte als Prüfer
         $examinerConflicts = DB::table('exam_assignments as ea1')
             ->join('student_exams as se1', 'ea1.student_exam_id', '=', 'se1.id')
-            ->join('students as s1', 'se1.student_id', '=', 's1.id')
             ->join('exam_assignments as ea2', function($join) {
                 $join->on('ea1.time_slot_id', '=', 'ea2.time_slot_id')
                      ->on('ea1.id', '!=', 'ea2.id');
@@ -222,7 +223,7 @@ class ValidationService
             })
             ->join('teachers', 'se1.examiner_id', '=', 'teachers.id')
             ->join('time_slots', 'ea1.time_slot_id', '=', 'time_slots.id')
-            ->where('s1.exam_period_id', $examPeriod->id)
+            ->where('time_slots.exam_period_id', $examPeriod->id)
             ->where('se1.exam_type', 'oral') // Nur mündliche Prüfungen
             ->where('se2.exam_type', 'oral') // Nur mündliche Prüfungen
             ->select(
@@ -251,7 +252,6 @@ class ValidationService
     {
         $roomConflicts = DB::table('exam_assignments as ea1')
             ->join('student_exams as se1', 'ea1.student_exam_id', '=', 'se1.id')
-            ->join('students', 'se1.student_id', '=', 'students.id')
             ->join('exam_assignments as ea2', function($join) {
                 $join->on('ea1.time_slot_id', '=', 'ea2.time_slot_id')
                      ->on('ea1.exam_room_id', '=', 'ea2.exam_room_id')
@@ -260,7 +260,7 @@ class ValidationService
             ->join('student_exams as se2', 'ea2.student_exam_id', '=', 'se2.id')
             ->join('rooms', 'ea1.exam_room_id', '=', 'rooms.id')
             ->join('time_slots', 'ea1.time_slot_id', '=', 'time_slots.id')
-            ->where('students.exam_period_id', $examPeriod->id)
+            ->where('time_slots.exam_period_id', $examPeriod->id)
             ->where('se1.exam_type', 'oral') // Nur mündliche Prüfungen
             ->where('se2.exam_type', 'oral') // Nur mündliche Prüfungen
             ->select(
@@ -289,14 +289,13 @@ class ValidationService
     {
         $unavailabilityConflicts = DB::table('exam_assignments')
             ->join('student_exams', 'exam_assignments.student_exam_id', '=', 'student_exams.id')
-            ->join('students', 'student_exams.student_id', '=', 'students.id')
             ->join('time_slots', 'exam_assignments.time_slot_id', '=', 'time_slots.id')
             ->join('teachers', 'student_exams.assessor_id', '=', 'teachers.id')
             ->join('teacher_unavailability', function($join) {
                 $join->on('teachers.id', '=', 'teacher_unavailability.teacher_id')
                      ->on('time_slots.date', '=', 'teacher_unavailability.date');
             })
-            ->where('students.exam_period_id', $examPeriod->id)
+            ->where('time_slots.exam_period_id', $examPeriod->id)
             ->where('student_exams.exam_type', 'oral') // Nur mündliche Prüfungen
             ->whereNotNull('student_exams.assessor_id')
             ->select(
@@ -325,10 +324,9 @@ class ValidationService
         // Finde Lehrer mit besonders hoher Last an einem Tag
         $highWorkload = DB::table('exam_assignments')
             ->join('student_exams', 'exam_assignments.student_exam_id', '=', 'student_exams.id')
-            ->join('students', 'student_exams.student_id', '=', 'students.id')
             ->join('time_slots', 'exam_assignments.time_slot_id', '=', 'time_slots.id')
             ->join('teachers', 'student_exams.assessor_id', '=', 'teachers.id')
-            ->where('students.exam_period_id', $examPeriod->id)
+            ->where('time_slots.exam_period_id', $examPeriod->id)
             ->where('student_exams.exam_type', 'oral') // Nur mündliche Prüfungen
             ->whereNotNull('student_exams.assessor_id')
             ->groupBy('teachers.id', 'teachers.shortcode', 'time_slots.date')

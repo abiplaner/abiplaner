@@ -39,6 +39,7 @@ use App\Models\WrittenExamYearDate;
  * @property-read \App\Models\WrittenExamYearDate|null $writtenExamYearDate
  * @property-read \App\Models\WrittenExamYearDate|null $writtenExamDate
  * @method static \Illuminate\Database\Eloquent\Builder<static>|StudentExam externalApplicants()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|StudentExam externeNichtAbgebrochen()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|StudentExam newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|StudentExam newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|StudentExam query()
@@ -270,6 +271,14 @@ class StudentExam extends Model
     public function scopeExternalApplicants($query)
     {
         return $query->whereNotNull('external_exam_subject_id');
+    }
+
+    /**
+     * Scope: Prüfungen externer Bewerber, deren Prüfung nicht abgebrochen ist
+     */
+    public function scopeExterneNichtAbgebrochen($query)
+    {
+        return $query->whereHas('externalExamSubject.externalApplicant', fn ($b) => $b->whereNull('abgebrochen_am'));
     }
 
     /**

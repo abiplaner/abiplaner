@@ -407,7 +407,7 @@
             </div>
             
             @unlessarchive
-            @if($stats['unplanned'] > 0 && $ohneBeisitzer->isNotEmpty())
+            @if($stats['unplanned'] > 0 && $ohneBeisitzer->sum() + $ohneBeisitzerExtern > 0)
                 <div class="mb-6">@include('planning.partials._beisitzer-hinweis')</div>
             @endif
             @endarchive

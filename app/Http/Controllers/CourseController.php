@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\ExamPeriod;
 use App\Models\Course;
+use App\Models\StudentExam;
+use App\Models\Teacher;
+use App\Services\BelegungLehrkraftService;
 use App\Services\CurrentExamPeriodService;
 use Illuminate\Http\Request;
 
@@ -127,6 +130,20 @@ class CourseController extends Controller
             }
         }
 
+        // Kolloquien externer Bewerber: ohne Kurs, deshalb eine eigene Liste
+        $externeKolloquien = StudentExam::imPruefungszeitraum($examPeriod)
+            ->where('exam_type', 'oral')
+            ->externeNichtAbgebrochen()
+            ->with(['externalExamSubject.subject', 'externalExamSubject.externalApplicant', 'examiner', 'assignment.timeSlot'])
+            ->get()
+            ->sortBy(fn (StudentExam $p): string => $p->getStudentName() . ' ' . $p->getSubjectLabel())
+            ->values();
+        foreach ($externeKolloquien as $exam) {
+            foreach (array_filter([$exam->examiner_id, $exam->assessor_id]) as $id) {
+                $workloadMap[$id] = ($workloadMap[$id] ?? 0) + 1;
+            }
+        }
+
         // Äquivalenz-Mapping: Fach-Code des Kurses → qualifizierende Fakultas-Codes
         // Gemäß bayerischer Schulordnung:
         // - Wirtschaft/Recht (WR) kann von Lehrern mit Fakultas Wirtschaftswiss. (Ww) betreut werden
@@ -174,7 +191,7 @@ class CourseController extends Controller
                 ];
             });
 
-        return view('courses.index', compact('examPeriod', 'courses', 'teachers'));
+        return view('courses.index', compact('examPeriod', 'courses', 'teachers', 'externeKolloquien'));
     }
 
     /**
@@ -379,6 +396,16 @@ class CourseController extends Controller
         $validated = $request->validate([
             'assessor_id' => 'nullable|exists:teachers,id',
         ]);
+
+        // Bei externen Bewerbern wird die Belegung gleich beim Eintragen geprüft:
+        // Ihre Prüfungen sind oft schon verplant, wenn der Beisitzer dazukommt.
+        $lehrkraft = Teacher::find($validated['assessor_id'] ?? null);
+        if ($studentExam->isExternalApplicant() && $lehrkraft instanceof Teacher) {
+            $grund = app(BelegungLehrkraftService::class)->hindernisAlsBeisitzer($studentExam, $lehrkraft);
+            if ($grund !== null) {
+                return response()->json(['success' => false, 'message' => $grund], 422);
+            }
+        }
 
         $studentExam->update(['assessor_id' => $validated['assessor_id']]);
 

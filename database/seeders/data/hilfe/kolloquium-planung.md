@@ -27,7 +27,7 @@ Beisitzer** und **Konflikte**. Gezählt wird nur Jahrgangsstufe 13.
 
 **Vorher die Beisitzer einteilen:** Die Automatik vergibt Termine und Räume, aber
 keine Beisitzer. Eingeteilt werden sie unter *Abitur → Kurse*. Für externe
-Bewerber lässt sich noch kein Beisitzer eintragen. Fehlen noch welche, steht das über der Planung
+Bewerber steht dort unter der Kursliste eine eigene Tabelle. Fehlen noch welche, steht das über der Planung
 und noch einmal im Fenster der Auto-Planung, mit Kursen und Link. Starten können
 Sie trotzdem; die Automatik prüft dann nur die Prüfer auf Überschneidungen.
 
@@ -68,7 +68,8 @@ als Plätze anstehen.
 ## Von Hand zuweisen
 
 Per Ziehen und Ablegen. Der **Beisitzer** wird dabei nicht abgefragt; er steht
-an der Prüfung und wird unter *Abitur → Kurse* eingeteilt.
+an der Prüfung und wird unter *Abitur → Kurse* eingeteilt, auch für externe
+Bewerber.
 
 Drei Dinge weist sie hart ab:
 

@@ -143,12 +143,8 @@ tr.room-sep td { border-top:2px solid #93c5fd !important; }
                         @if($asgn)
                             @php
                                 $se   = $asgn->studentExam;
-                                $ln   = $se->student?->lastname
-                                     ?? $se->externalExamSubject?->externalApplicant?->lastname
-                                     ?? '–';
-                                $fi   = substr($se->student?->firstname
-                                     ?? $se->externalExamSubject?->externalApplicant?->firstname
-                                     ?? '', 0, 1);
+                                $ln   = $se->prueflingsNachname();
+                                $fi   = mb_substr($se->prueflingsVorname(), 0, 1);
                                 $name = $ln . ($fi ? ', '.$fi.'.' : '');
                                 $kurs = $se->isExternalApplicant()
                                     ? ($se->getSubjectName() ?? '–')

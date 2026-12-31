@@ -305,7 +305,11 @@ class PlanningController extends Controller
         $ohneBeisitzer = $pruefungenOhneBeisitzer->filter(fn ($p) => $p->course !== null)
             ->countBy(fn ($p) => (string) $p->course->course_code)
             ->sortKeys();
-        $ohneBeisitzerExtern = $pruefungenOhneBeisitzer->whereNotNull('external_exam_subject_id')->count();
+        $ohneBeisitzerExtern = StudentExam::imPruefungszeitraum($examPeriod)
+            ->where('exam_type', 'oral')
+            ->whereNull('assessor_id')
+            ->externeNichtAbgebrochen()
+            ->count();
 
         return view('planning.index', compact(
             'ohneBeisitzer',
@@ -1182,7 +1186,27 @@ class PlanningController extends Controller
         }
 
         // 5. C9 gilt weiter: höchstens eine mündliche Prüfung an einem Tag.
-        return $this->checkExternalSameDayConflict($studentExam, $datum, $studentExam->id);
+        $gleicherTag = $this->checkExternalSameDayConflict($studentExam, $datum, $studentExam->id);
+        if ($gleicherTag !== null) {
+            return $gleicherTag;
+        }
+
+        // 6. Prüfer und Beisitzer sind zu dieser Zeit frei.
+        $belegung = app(\App\Services\BelegungLehrkraftService::class);
+        foreach ([$studentExam->examiner_id, $studentExam->assessor_id] as $lehrkraftId) {
+            $grund = $belegung->belegt(
+                $lehrkraftId,
+                $datum->format('Y-m-d'),
+                (string) $validated['free_time_start'],
+                (string) $validated['free_time_end'],
+                $studentExam->id
+            );
+            if ($grund !== null) {
+                return $grund;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -1927,25 +1951,50 @@ class PlanningController extends Controller
     }
 
     /**
+     * Die Prüfungen, für die es eine Niederschrift gibt, nach Termin geordnet.
+     *
+     * Externe Bewerber gehören dazu: Der Ablauf ihrer mündlichen Prüfung
+     * entspricht dem Kolloquium (§ 61 Abs. 3 S. 8 BayGSO). Vorgezogene
+     * Prüfungen (§ 61 Abs. 4) haben keinen Zeitslot, ihr Tag steht in free_date.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<ExamAssignment>
+     */
+    private function niederschriftPruefungen(ExamPeriod $examPeriod): \Illuminate\Database\Eloquent\Builder
+    {
+        return ExamAssignment::query()
+            ->leftJoin('time_slots', 'exam_assignments.time_slot_id', '=', 'time_slots.id')
+            ->where(fn ($q) => $q
+                ->where(fn ($schueler) => $schueler
+                    ->whereNotNull('exam_assignments.time_slot_id')
+                    ->whereHas('studentExam.student', fn ($s) => $s->where('exam_period_id', $examPeriod->id)))
+                ->orWhere(fn ($extern) => $extern
+                    ->where('exam_assignments.status', '!=', 'cancelled')
+                    ->whereHas('studentExam', fn ($p) => $p->where('exam_type', 'oral')
+                        ->externalApplicants()
+                        ->imPruefungszeitraum($examPeriod))))
+            ->with([
+                'studentExam.student',
+                'studentExam.course.subject',
+                'studentExam.externalExamSubject.subject',
+                'studentExam.externalExamSubject.externalApplicant',
+                'studentExam.examiner',
+                'studentExam.assessor',
+                'timeSlot',
+            ])
+            ->orderByRaw('COALESCE(time_slots.date, exam_assignments.free_date)')
+            ->orderBy('time_slots.slot_number')
+            ->orderBy('exam_assignments.free_time_start')
+            ->select('exam_assignments.*');
+    }
+
+    /**
      * Vorschaltseite: Auswahl der Prüflinge für die Niederschriften
      */
     public function niederschriftAuswahl(ExamPeriod $examPeriod)
     {
         $this->ensureCanPlan();
 
-        $assignments = ExamAssignment::join('time_slots', 'exam_assignments.time_slot_id', '=', 'time_slots.id')
-            ->whereHas('studentExam.student', fn ($q) => $q->where('exam_period_id', $examPeriod->id))
-            ->with([
-                'studentExam.student',
-                'studentExam.course.subject',
-                'studentExam.examiner',
-                'studentExam.assessor',
-                'timeSlot',
-            ])
-            ->orderBy('time_slots.date')
-            ->orderBy('time_slots.slot_number')
-            ->select('exam_assignments.*')
-            ->get();
+        $assignments = $this->niederschriftPruefungen($examPeriod)->get();
 
         return view('planning.niederschrift-auswahl', compact('assignments', 'examPeriod'));
     }
@@ -1965,20 +2014,7 @@ class PlanningController extends Controller
             ->values()
             ->all();
 
-        $query = ExamAssignment::join('time_slots', 'exam_assignments.time_slot_id', '=', 'time_slots.id')
-            ->whereHas('studentExam.student', fn ($q) => $q->where('exam_period_id', $examPeriod->id))
-            ->with([
-                'studentExam.student',
-                'studentExam.course.subject',
-                'studentExam.examiner',
-                'studentExam.assessor',
-                'timeSlot',
-                'examRoom',
-                'prepRoom',
-            ])
-            ->orderBy('time_slots.date')
-            ->orderBy('time_slots.slot_number')
-            ->select('exam_assignments.*');
+        $query = $this->niederschriftPruefungen($examPeriod)->with(['examRoom', 'prepRoom']);
 
         if (!empty($ids)) {
             $query->whereIn('exam_assignments.id', $ids);

@@ -21,12 +21,16 @@
         // Daten für Alpine.js vorbereiten
         $alpineRows = $assignments->map(function ($a) {
             $se       = $a->studentExam;
-            $student  = $se?->student;
+            $extern   = $se?->isExternalApplicant() ?? false;
             $course   = $se?->course;
-            $subject  = $course?->subject;
+            $subject  = $se?->fachAusKatalog();
+            $level    = $se?->getLevel();
             $examiner = $se?->examiner;
             $assessor = $se?->assessor;
             $slot     = $a->timeSlot;
+            $tag      = $slot?->date ?? $a->free_date;
+            $von      = substr((string) ($slot?->exam_start_time ?? $a->free_time_start), 0, 5);
+            $bis      = substr((string) ($slot?->exam_end_time ?? $a->free_time_end), 0, 5);
 
             $sN = mb_strtolower($subject?->name ?? '');
             $sC = mb_strtoupper($subject?->code ?? '');
@@ -37,17 +41,17 @@
 
             return [
                 'id'         => $a->id,
-                'woche'      => (string)($a->exam_week ?? ''),
-                'datum'      => $slot?->date?->format('Y-m-d') ?? '',
-                'datumDisp'  => $slot?->date ? $slot->date->translatedFormat('D, d.m.') : '–',
-                'zeit'       => $slot ? substr((string)$slot->exam_start_time,0,5).' – '.substr((string)$slot->exam_end_time,0,5) : '–',
-                'nachname'   => $student?->lastname ?? '',
-                'vorname'    => $student?->firstname ?? '',
-                'searchKey'  => mb_strtolower(($student?->lastname ?? '').' '.($student?->firstname ?? '')),
+                'woche'      => in_array((int) $a->exam_week, [1, 2], true) ? (string) $a->exam_week : '',
+                'datum'      => $tag?->format('Y-m-d') ?? '',
+                'datumDisp'  => $tag?->translatedFormat('D, d.m.') ?? '–',
+                'zeit'       => $von !== '' ? $von . ' – ' . $bis : '–',
+                'nachname'   => $se?->prueflingsNachname() ?? '',
+                'vorname'    => $se?->prueflingsVorname() ?? '',
+                'searchKey'  => mb_strtolower(($se?->prueflingsNachname() ?? '') . ' ' . ($se?->prueflingsVorname() ?? '')),
                 'fach'       => $subject?->name ?? '–',
-                'kurs'       => $course?->course_code ?? '',
+                'kurs'       => $extern ? 'extern' : ($course?->course_code ?? ''),
                 'kursName'   => $course?->name ?? '',
-                'level'      => $course?->level === 'erhoeht' ? 'eA' : ($course?->level === 'grundlegend' ? 'gA' : ''),
+                'level'      => $level === 'erhoeht' ? 'eA' : ($level === 'grundlegend' ? 'gA' : ''),
                 'examinerId' => (string)($examiner?->id ?? ''),
                 'examiner'   => $examiner ? ($examiner->genderedTitle().$examiner->full_name) : '–',
                 'assessor'   => $assessor ? ($assessor->genderedTitle().$assessor->full_name) : '–',
@@ -57,10 +61,10 @@
         })->values()->toArray();
 
         // Eindeutige Filterwerte
-        $allDaten    = $assignments->map(fn($a)=>$a->timeSlot?->date)->filter()->unique()->sort();
-        $allSubjects = $assignments->map(fn($a)=>$a->studentExam?->course?->subject)->filter()->unique('id')->sortBy('name');
+        $allDaten    = $assignments->map(fn($a)=>$a->timeSlot?->date ?? $a->free_date)->filter()->unique()->sort();
+        $allSubjects = $assignments->map(fn($a)=>$a->studentExam?->fachAusKatalog())->filter()->unique('id')->sortBy('name');
         $allExaminer = $assignments->map(fn($a)=>$a->studentExam?->examiner)->filter()->unique('id')->sortBy('lastname');
-        $allKurse    = $assignments->map(fn($a)=>$a->studentExam?->course?->course_code)->filter()->unique()->sort()->values();
+        $allKurse    = $assignments->map(fn($a)=>$a->studentExam?->isExternalApplicant() ? 'extern' : $a->studentExam?->course?->course_code)->filter()->unique()->sort()->values();
     @endphp
 
     <div class="py-6" x-data="niederschriftAuswahl({{ json_encode($alpineRows) }})">
@@ -232,7 +236,7 @@
                                 <td class="px-3 py-2.5 whitespace-nowrap text-gray-700 font-medium" x-text="row.datumDisp"></td>
                                 <td class="px-3 py-2.5 whitespace-nowrap text-gray-600 font-mono text-xs" x-text="row.zeit"></td>
                                 <td class="px-3 py-2.5 text-center">
-                                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold"
+                                    <span x-show="row.woche !== ''" class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold"
                                           :class="row.woche === '1' ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-100 text-amber-700'"
                                           x-text="row.woche"></span>
                                 </td>
