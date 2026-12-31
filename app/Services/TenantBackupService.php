@@ -17,13 +17,14 @@ use Illuminate\Support\Facades\Log;
  * der Mandantenzeit; die Schule dient nur noch den Metadaten.
  *
  * Eine Sicherung ist eine konsistente Kopie per VACUUM INTO (auch während
- * gearbeitet wird), mit PHP gepackt: backup_<zeit>[_<slug>].sqlite.gz plus
- * .meta.json. Kein exec(), kein gzip — beides gibt es auf Windows nicht.
+ * gearbeitet wird), mit PHP gepackt: sicherung_<zeit>[_<slug>].sqlite.gz plus
+ * .meta.json. Bis Version 1.0.4 begann der Name mit „backup_“; solche Dateien
+ * gelten weiter. Kein exec(), kein gzip — beides gibt es auf Windows nicht.
  * Ablage: Ordner `sicherungen/` neben der Datenbankdatei.
  */
 class TenantBackupService
 {
-    /** backup_<zeit>[_<slug>].sqlite.gz — nur Wortzeichen, Punkt, Bindestrich. */
+    /** sicherung_<zeit>[_<slug>].sqlite.gz — nur Wortzeichen, Punkt, Bindestrich. */
     private const BACKUP_FILENAME_PATTERN = '/^[A-Za-z0-9._-]+\.(sqlite\.gz|sqlite)$/';
 
     /**
@@ -84,8 +85,8 @@ class TenantBackupService
     {
         $zeit = now()->format('Y-m-d_H-i-s');
         $filename = $description
-            ? "backup_{$zeit}_" . \Str::slug($description) . '.sqlite.gz'
-            : "backup_{$zeit}.sqlite.gz";
+            ? "sicherung_{$zeit}_" . \Str::slug($description) . '.sqlite.gz'
+            : "sicherung_{$zeit}.sqlite.gz";
 
         $ordner = $this->sicherungsVerzeichnis();
         if (! is_dir($ordner) && ! mkdir($ordner, 0775, true) && ! is_dir($ordner)) {
@@ -209,7 +210,7 @@ class TenantBackupService
 
     private static function zeitAusDateiname(string $dateiname): ?Carbon
     {
-        if (preg_match('/^backup_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})/', $dateiname, $treffer) !== 1) {
+        if (preg_match('/^(?:sicherung|backup)_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})/', $dateiname, $treffer) !== 1) {
             return null;
         }
         $zeit = Carbon::createFromFormat('Y-m-d_H-i-s', $treffer[1], config('app.timezone'));
@@ -231,7 +232,7 @@ class TenantBackupService
         $anfang = (string) file_get_contents($quelle, false, null, 0, 16);
         $gepackt = str_starts_with($anfang, "\x1f\x8b");
         if (! $gepackt && $anfang !== "SQLite format 3\0") {
-            throw new \RuntimeException('Das ist keine Sicherung von Abiplaner. Sicherungen heißen „backup_….sqlite.gz“.');
+            throw new \RuntimeException('Das ist keine Sicherung von Abiplaner. Sicherungen heißen „sicherung_….sqlite.gz“, ältere „backup_….sqlite.gz“.');
         }
 
         // Liegt sie schon im Ordner? Dann nicht doppelt ablegen.
@@ -248,7 +249,7 @@ class TenantBackupService
         }
         $kennung = now()->format('Y-m-d_H-i-s') . '_eingelesen-' . bin2hex(random_bytes(3));
         $roh = $ordner . DIRECTORY_SEPARATOR . '.' . $kennung . '.sqlite';
-        $ziel = $ordner . DIRECTORY_SEPARATOR . 'backup_' . $kennung . '.sqlite.gz';
+        $ziel = $ordner . DIRECTORY_SEPARATOR . 'sicherung_' . $kennung . '.sqlite.gz';
 
         try {
             $gepackt ? $this->entpacken($quelle, $roh) : copy($quelle, $roh);

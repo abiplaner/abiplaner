@@ -170,7 +170,7 @@ class BackupController extends Controller
         
         $request->validate([
             // Security-Checkliste H4: Strikte Whitelist gegen Path Traversal im Dateinamen.
-            'filename' => ['required', 'string', 'regex:/^backup_[\w\-\.]+\.(sql|sql\.gz|sqlite\.gz)$/'],
+            'filename' => ['required', 'string', 'regex:/^(sicherung|backup)_[\w\-\.]+\.(sql|sql\.gz|sqlite\.gz)$/'],
         ]);
         
         /** @var \App\Models\User $ich */
@@ -248,7 +248,7 @@ class BackupController extends Controller
         
         $request->validate([
             // Security-Checkliste H4: Strikte Whitelist gegen Path Traversal im Dateinamen.
-            'filename' => ['required', 'string', 'regex:/^backup_[\w\-\.]+\.(sql|sql\.gz|sqlite\.gz)$/'],
+            'filename' => ['required', 'string', 'regex:/^(sicherung|backup)_[\w\-\.]+\.(sql|sql\.gz|sqlite\.gz)$/'],
         ]);
         
         try {
@@ -286,7 +286,7 @@ class BackupController extends Controller
         
         $request->validate([
             // Security-Checkliste H4: Strikte Whitelist gegen Path Traversal im Dateinamen.
-            'filename' => ['required', 'string', 'regex:/^backup_[\w\-\.]+\.(sql|sql\.gz|sqlite\.gz)$/'],
+            'filename' => ['required', 'string', 'regex:/^(sicherung|backup)_[\w\-\.]+\.(sql|sql\.gz|sqlite\.gz)$/'],
         ]);
         
         // Verwende school_number falls vorhanden

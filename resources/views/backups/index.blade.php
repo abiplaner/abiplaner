@@ -125,7 +125,10 @@
                                     <tr class="hover:bg-gray-50">
                                         <td class="px-6 py-4 text-sm font-medium text-gray-900">
                                             <div>{{ $backup['bezeichnung'] }}</div>
+                                            {{-- Bis Version 1.0.4 hießen die Dateien „backup_…“. Für sie genügt die Beschreibung. --}}
+                                            @unless(str_starts_with($backup['filename'], 'backup_'))
                                             <div class="text-xs font-normal text-gray-500 mt-1 break-all">{{ $backup['filename'] }}</div>
+                                            @endunless
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             {{ $backup['size_human'] }}

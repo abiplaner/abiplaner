@@ -22,6 +22,7 @@ class TenantBackupFilenameTest extends TestCase
     public static function validFilenames(): array
     {
         return [
+            'neuer name'       => ['sicherung_2026-07-03_12-00-00_auto.sqlite.gz'],
             'sqlite gepackt'   => ['backup_2026-07-03_12-00-00.sqlite.gz'],
             'mit art'          => ['backup_2026-07-03_12-00-00_vor-update.sqlite.gz'],
             'sqlite ungepackt' => ['backup_2026-07-03_12-00-00.sqlite'],

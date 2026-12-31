@@ -145,7 +145,7 @@ if ($modus === 'umziehen') {
         ['name' => '_token', 'contents' => $token],
         ['name' => 'datei', 'contents' => fopen($sicherung, 'r'), 'filename' => basename($sicherung)],
     ]])->getBody();
-    $gefunden = preg_match('/backup_[\w-]+_eingelesen-[0-9a-f]+\.sqlite\.gz/', $text, $treffer) === 1;
+    $gefunden = preg_match('/sicherung_[\w-]+_eingelesen-[0-9a-f]+\.sqlite\.gz/', $text, $treffer) === 1;
     ok('Sicherung eingelesen', $gefunden);
 
     $text = (string) $c->post('/backups/restore', ['form_params' => ['_token' => seite($c, '/backups')[1], 'filename' => $treffer[0]]])->getBody();
