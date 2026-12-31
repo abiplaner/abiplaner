@@ -286,7 +286,7 @@
                                     ? $daysOld . ' Tag' . ($daysOld === 1 ? '' : 'en') . ($hoursOld > 0 ? ', ' . $hoursOld . ' Std.' : '')
                                     : ($hoursOld > 0 ? $hoursOld . ' Std.' : 'gerade eben');
                             @endphp
-                            <div class="text-xs text-gray-500 mb-1">Letztes Backup</div>
+                            <div class="text-xs text-gray-500 mb-1">Letzte Sicherung</div>
                             <div class="text-sm font-medium text-gray-800 mb-0.5">
                                 {{ $backupAge->format('d.m.Y, H:i') }} Uhr
                             </div>
@@ -294,11 +294,11 @@
                                 vor {{ $ageLabel }}
                             </div>
                         @else
-                            <div class="text-sm text-red-600 mb-3 font-medium">⚠ Kein Backup vorhanden</div>
+                            <div class="text-sm text-red-600 mb-3 font-medium">⚠ Keine Sicherung vorhanden</div>
                         @endif
                         <a href="{{ route('backups.index') }}"
                            class="block w-full text-center bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
-                            Backup-Verwaltung →
+                            Zu den Sicherungen →
                         </a>
                     </div>
 

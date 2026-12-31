@@ -345,7 +345,7 @@ class YearChangeWizardController extends Controller
     private function successMessage(int $step, array $result): string
     {
         return match ($step) {
-            2 => "Backup erstellt: {$result['filename']}",
+            2 => "Sicherung erstellt: {$result['filename']}",
             3 => "Kennzahlen von {$result['frozen']} Schülern eingefroren"
                 . ($result['purged_old_carryovers'] > 0
                     ? " ({$result['purged_old_carryovers']} Vor-Vorjahres-Einträge gelöscht)."

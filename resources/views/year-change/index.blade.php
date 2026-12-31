@@ -55,7 +55,7 @@
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
                     <h3 class="text-lg font-semibold mb-2">Neuen Schuljahreswechsel starten</h3>
                     <p class="text-sm text-gray-600 mb-4">
-                        Der Wizard führt in neun Schritten durch den Wechsel: Backup, Einfrieren und Löschen der
+                        Der Wizard führt in neun Schritten durch den Wechsel: Sicherung, Einfrieren und Löschen der
                         Absenzdaten, Neuimport des Jahrgangs, Zuordnung der Vorjahreswerte, Kopieren der Vorlagen
                         und Lehrer-Abgleich. Der Fortschritt wird gespeichert — Sie können jederzeit unterbrechen
                         und später fortsetzen.
@@ -200,7 +200,7 @@
                                 {{-- ===== Schritt 2: Auto-Backup ===== --}}
                                 @if ($step === 2)
                                     <p class="text-sm text-gray-500 mt-1">
-                                        Vollständiges Schul-Backup vor allen Änderungen
+                                        Vollständige Sicherung vor allen Änderungen
                                         (Typ <code class="text-xs bg-gray-100 px-1 rounded">auto_before_yearchange</code>).
                                     </p>
                                     @if ($completed && $result)
@@ -209,7 +209,7 @@
                                         <form method="POST" action="{{ route('year-change.run', 2) }}" class="mt-3">
                                             @csrf
                                             <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm font-semibold">
-                                                💾 Backup jetzt erstellen
+                                                💾 Sicherung jetzt erstellen
                                             </button>
                                         </form>
                                     @endif
@@ -258,7 +258,7 @@
                                             <label class="flex items-start gap-2 text-sm text-red-800 cursor-pointer">
                                                 <input type="checkbox" name="confirm_delete" value="1" class="rounded mt-0.5">
                                                 <span>
-                                                    Ich bestätige, dass das Backup (Schritt 2) vorliegt und die
+                                                    Ich bestätige, dass die Sicherung (Schritt 2) vorliegt und die
                                                     Absenz-Rohdaten des Schuljahres {{ $sourceSchoolYear }}
                                                     unwiderruflich gelöscht werden sollen.
                                                 </span>
@@ -468,7 +468,7 @@
                     <h4 class="font-semibold text-red-700 mb-1">Wizard zurücksetzen</h4>
                     <p class="text-sm text-gray-500 mb-3">
                         Bricht den laufenden Wechsel ab und löscht den Fortschritt. Bereits ausgeführte
-                        Schritte (Backup, eingefrorene Kennzahlen, gelöschte Rohdaten, kopierte Vorlagen)
+                        Schritte (Sicherung, eingefrorene Kennzahlen, gelöschte Rohdaten, kopierte Vorlagen)
                         werden <strong>nicht</strong> rückgängig gemacht.
                     </p>
                     <form method="POST" action="{{ route('year-change.reset') }}">

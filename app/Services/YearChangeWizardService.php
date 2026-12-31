@@ -887,7 +887,7 @@ class YearChangeWizardService
     {
         return match ($step) {
             1 => 'Voraussetzungen prüfen',
-            2 => 'Auto-Backup',
+            2 => 'Sicherung',
             3 => 'Absenz-Aggregate einfrieren',
             4 => 'Absenz-Rohdaten löschen',
             5 => 'Neuen Jahrgang importieren',

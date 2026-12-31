@@ -49,6 +49,13 @@ Auf dem Schulserver gelten danach die Benutzerkonten aus der Sicherung. Alle
 müssen sich neu anmelden; Sie selbst bleiben angemeldet, wenn Ihr Konto dort
 schon als Schuladmin bestand.
 
+## Von der Desktop-App auf den Schulserver umziehen
+
+Erstellen Sie in der Desktop-App eine Sicherung und stellen Sie sie auf dem
+Schulserver über **Andere Datei** wieder her. Danach gilt dort das Konto aus der
+Desktop-App. Es braucht erst ein Passwort; das setzt die Systembetreuung am
+Server, siehe *Schulserver betreiben* unter „Passwort vergessen“.
+
 ## Wann sich eine Sicherung lohnt
 
 Vor jedem Schritt, der viel auf einmal verändert:

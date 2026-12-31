@@ -67,7 +67,7 @@ php artisan support:anhaenge-aufraeumen
 Er entfernt Bilder erledigter Fälle und Dateien ohne Eintrag (abgebrochene
 Uploads). Findet er nichts, tut er nichts — er kann täglich laufen.
 
-> **Die Bilder sind nicht gesichert.** Das nächtliche Backup auf dem Server
+> **Die Bilder sind nicht gesichert.** Die nächtliche Sicherung auf dem Server
 > sichert Datenbanken, keine Dateien. Bei einer Lebensdauer bis zum Abschluss
 > des Falls ist das gewollt.
 

@@ -23,15 +23,15 @@ Archivansicht ist der Assistent gesperrt.
 ## Die neun Schritte
 
 1. **Voraussetzungen prüfen** — bestätigen Sie.
-2. **Automatisches Backup** — läuft auf Knopfdruck.
+2. **Automatische Sicherung** — läuft auf Knopfdruck.
 3. **Absenz-Aggregate einfrieren** — je Prüfling werden Krankheitstage,
    unentschuldigte Stunden, Verspätungen und der Attestpflicht-Status
    festgehalten. Aggregate des Vor-Vorjahres werden gelöscht; sie werden genau
    ein Jahr aufbewahrt.
 4. **Absenz-Rohdaten löschen** — *dieser Schritt ist unwiderruflich.* Absenzen,
    Maßnahmen samt ihren Freitext-Gründen und die Import-Protokolle sind danach
-   fort. Der Assistent verlangt deshalb ausdrücklich die Bestätigung, dass das
-   Backup aus Schritt 2 vorliegt.
+   fort. Der Assistent verlangt deshalb ausdrücklich die Bestätigung, dass die
+   Sicherung aus Schritt 2 vorliegt.
 5. **Neuen Jahrgang importieren** — von Hand, über die gewohnten Importe.
 6. **Vorjahreswerte zuordnen** — dreistufig: über die externe ID, über den
    exakten Namen, dann mit Toleranz. Zugeordnet wird nur bei Eindeutigkeit; der

@@ -142,16 +142,16 @@ class BackupController extends Controller
                 'backup_created', 
                 'School', 
                 $school->school_number, 
-                "Backup erstellt: {$backup['filename']}"
+                "Sicherung erstellt: {$backup['filename']}"
             );
             
             return redirect()
                 ->route('backups.index')
-                ->with('success', "Backup erfolgreich erstellt: {$backup['filename']}");
+                ->with('success', "Sicherung erstellt: {$backup['filename']}");
         } catch (\Exception $e) {
             return redirect()
                 ->route('backups.index')
-                ->with('error', 'Backup fehlgeschlagen: ' . $e->getMessage());
+                ->with('error', 'Sicherung fehlgeschlagen: ' . $e->getMessage());
         }
     }
     
@@ -199,7 +199,7 @@ class BackupController extends Controller
 
         if ($nutzer?->isAdmin()) {
             auth()->guard('web')->login($nutzer);
-            ActivityLogger::log('backup_restored', 'School', $school->school_number, "Backup wiederhergestellt: {$request->filename}");
+            ActivityLogger::log('backup_restored', 'School', $school->school_number, "Sicherung wiederhergestellt: {$request->filename}");
 
             return redirect()->route('backups.index')->with('success', $text);
         }
@@ -228,7 +228,7 @@ class BackupController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()->route('backups.index', ['wiederherstellen' => 1])->withErrors(['datei' => $e->getMessage()]);
         }
-        ActivityLogger::log('backup_imported', 'School', app(\App\Services\AktuelleSchule::class)->schule()?->school_number, "Backup eingelesen: {$name}");
+        ActivityLogger::log('backup_imported', 'School', app(\App\Services\AktuelleSchule::class)->schule()?->school_number, "Sicherung eingelesen: {$name}");
 
         return redirect()->route('backups.index', ['wiederherstellen' => $name]);
     }
@@ -258,12 +258,12 @@ class BackupController extends Controller
                 'backup_deleted', 
                 'School', 
                 $school->school_number, 
-                "Backup gelöscht: {$request->filename}"
+                "Sicherung gelöscht: {$request->filename}"
             );
             
             return redirect()
                 ->route('backups.index')
-                ->with('success', 'Backup erfolgreich gelöscht');
+                ->with('success', 'Sicherung gelöscht');
         } catch (\Exception $e) {
             return redirect()
                 ->route('backups.index')
@@ -301,14 +301,14 @@ class BackupController extends Controller
         if (!file_exists($path)) {
             return redirect()
                 ->route('backups.index')
-                ->with('error', 'Backup-Datei nicht gefunden');
+                ->with('error', 'Sicherungsdatei nicht gefunden');
         }
         
         ActivityLogger::log(
             'backup_downloaded', 
             'School', 
             $school->school_number, 
-            "Backup heruntergeladen: {$request->filename}"
+            "Sicherung heruntergeladen: {$request->filename}"
         );
         
         return response()->download($path);

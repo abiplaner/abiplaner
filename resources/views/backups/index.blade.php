@@ -43,7 +43,7 @@
                                         <span class="text-red-600 font-semibold">✗ Datenbank existiert nicht</span>
                                     @endif
                                 </li>
-                                <li><strong>Verfügbare Backups:</strong> {{ count($backups) }}</li>
+                                <li><strong>Verfügbare Sicherungen:</strong> {{ count($backups) }}</li>
                             </ul>
                         </div>
                     </div>
@@ -73,11 +73,11 @@
             </div>
 
 
-            <!-- Neues Backup erstellen -->
+            <!-- Neue Sicherung erstellen -->
             @unlessarchive
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">
-                    <h3 class="text-lg font-semibold mb-4">Neues Backup erstellen</h3>
+                    <h3 class="text-lg font-semibold mb-4">Neue Sicherung erstellen</h3>
                     
                     @if($dbExists)
                         <form method="POST" action="{{ route('backups.create') }}" class="flex gap-4 items-end">
@@ -89,12 +89,12 @@
                                 <p class="mt-1 text-xs text-gray-500">Wird im Dateinamen verwendet</p>
                             </div>
                             <x-primary-button data-busy="Wird gesichert …">
-                                💾 Backup erstellen
+                                💾 Sicherung erstellen
                             </x-primary-button>
                         </form>
                     @else
                         <div class="text-gray-500">
-                            ⚠️ Kein Backup möglich - Datenbank existiert nicht
+                            ⚠️ Keine Sicherung möglich – die Datenbank existiert nicht
                         </div>
                     @endif
                 </div>
@@ -105,7 +105,7 @@
             <!-- Backup-Liste -->
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">
-                    <h3 class="text-lg font-semibold mb-4">Verfügbare Backups</h3>
+                    <h3 class="text-lg font-semibold mb-4">Verfügbare Sicherungen</h3>
                     
                     @if(count($backups) > 0)
                         <div class="overflow-x-auto">
@@ -137,13 +137,13 @@
                                                         <div class="font-medium text-gray-700">Abiplaner {{ $backup['programmversion'] }}</div>
                                                     @endif
                                                     <div class="text-xs">
-                                                        🔢 {{ $backup['metadata']['migration_count'] ?? 'n/a' }} Migrations
+                                                        🔢 {{ $backup['metadata']['migration_count'] ?? 'n/a' }} Migrationen
                                                     </div>
                                                     <div class="text-xs">
                                                         📊 {{ $backup['metadata']['table_count'] ?? 'n/a' }} Tabellen
                                                     </div>
                                                     @if(isset($backup['metadata']['checksum']))
-                                                        <div class="text-xs text-green-600" title="Checksum vorhanden">
+                                                        <div class="text-xs text-green-600" title="Prüfsumme vorhanden">
                                                             ✓ Validiert
                                                         </div>
                                                     @endif
@@ -219,7 +219,7 @@
                                                 <!-- Delete -->
                                                 <form method="POST" action="{{ route('backups.delete') }}" 
                                                       class="inline"
-                                                      data-confirm="Backup wirklich löschen?">
+                                                      data-confirm="Sicherung wirklich löschen?">
                                                     @csrf
                                                     <input type="hidden" name="filename" value="{{ $backup['filename'] }}">
                                                     <button type="submit" class="text-red-600 hover:text-red-900" title="Löschen">
@@ -236,10 +236,10 @@
                                     <tr id="metadata{{ $loop->index }}" class="hidden bg-gray-50">
                                         <td colspan="6" class="px-6 py-4">
                                             <div class="bg-white rounded-lg p-4 shadow-sm">
-                                                <h4 class="font-semibold mb-3 text-gray-900">📊 Backup-Metadaten</h4>
+                                                <h4 class="font-semibold mb-3 text-gray-900">📊 Angaben zur Sicherung</h4>
                                                 <div class="grid grid-cols-2 gap-4 text-sm">
                                                     <div>
-                                                        <strong>Backup-Version:</strong> {{ $backup['metadata']['backup_version'] ?? '–' }}
+                                                        <strong>Format der Sicherung:</strong> {{ $backup['metadata']['backup_version'] ?? '–' }}
                                                     </div>
                                                     <div>
                                                         <strong>Erstellt:</strong> {{ $backup['metadata']['created_at'] ?? '–' }}
@@ -263,7 +263,7 @@
                                                         <strong>Letzte Migration:</strong> <span class="font-mono text-xs">{{ $backup['metadata']['last_migration'] ?? '–' }}</span>
                                                     </div>
                                                     <div>
-                                                        <strong>Anzahl Migrations:</strong> {{ $backup['metadata']['migration_count'] ?? '–' }}
+                                                        <strong>Anzahl Migrationen:</strong> {{ $backup['metadata']['migration_count'] ?? '–' }}
                                                     </div>
                                                     <div>
                                                         <strong>Anzahl Tabellen:</strong> {{ $backup['metadata']['table_count'] ?? '–' }}
@@ -276,7 +276,7 @@
                                                     </div>
                                                     @if(isset($backup['metadata']['checksum']))
                                                     <div class="col-span-2">
-                                                        <strong>Checksum (SHA256):</strong> 
+                                                        <strong>Prüfsumme (SHA256):</strong> 
                                                         <span class="font-mono text-xs text-gray-600 break-all">{{ $backup['metadata']['checksum'] ?? '–' }}</span>
                                                     </div>
                                                     @endif
@@ -299,7 +299,7 @@
                         </div>
                     @else
                         <div class="text-center py-8 text-gray-500">
-                            📦 Noch keine Backups vorhanden
+                            📦 Noch keine Sicherungen vorhanden
                         </div>
                     @endif
                 </div>
@@ -317,12 +317,12 @@
                         <h3 class="text-sm font-medium text-yellow-800">Wichtige Hinweise</h3>
                         <div class="mt-2 text-sm text-yellow-700">
                             <ul class="list-disc pl-5 space-y-1">
-                                <li><strong>Backup-Format:</strong> Komprimierte Kopie der Schuldatenbank (.sqlite.gz) mit Metadaten (.meta.json)</li>
-                                <li><strong>Versionierung:</strong> Jedes Backup enthält Metadaten über Schema-Version und Migrations</li>
-                                <li><strong>Kompatibilitätsprüfung:</strong> Beim Restore wird automatisch geprüft, ob das Backup kompatibel ist</li>
+                                <li><strong>Format:</strong> Komprimierte Kopie der Schuldatenbank (.sqlite.gz) mit Metadaten (.meta.json)</li>
+                                <li><strong>Versionierung:</strong> Jede Sicherung enthält den Stand der Datenbank</li>
+                                <li><strong>Kompatibilitätsprüfung:</strong> Beim Wiederherstellen wird automatisch geprüft, ob die Sicherung zur Programmversion passt</li>
                                 <li><strong>Wiederherstellung:</strong> Ersetzt die komplette Schuldatenbank. Vorher wird automatisch eine Sicherung „vor-wiederherstellung“ angelegt; ältere Sicherungen werden danach auf den aktuellen Stand migriert. Andere Nutzer sollten dabei abgemeldet sein.</li>
                                 <li><strong>Automatisch:</strong> einmal täglich beim Start bzw. nachts (die letzten 14) und vor jedem Programm-Update.</li>
-                                <li><strong>Datenintegrität:</strong> Alle Backups werden mit SHA256-Checksum validiert</li>
+                                <li><strong>Datenintegrität:</strong> Alle Sicherungen werden mit einer SHA256-Prüfsumme geprüft</li>
                                 <li><strong>Echte Sicherung:</strong> Die Sicherungen liegen auf demselben Rechner wie die Datenbank. Bitte regelmäßig herunterladen oder den Sicherungsordner auf ein anderes Laufwerk kopieren.</li>
                             </ul>
                         </div>

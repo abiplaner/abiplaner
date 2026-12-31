@@ -37,7 +37,7 @@ class TenantBackupService
         $filename = basename($filename);
 
         if (preg_match(self::BACKUP_FILENAME_PATTERN, $filename) !== 1) {
-            throw new \InvalidArgumentException("Ungültiger Backup-Dateiname: {$filename}");
+            throw new \InvalidArgumentException("Ungültiger Name der Sicherungsdatei: {$filename}");
         }
 
         return $filename;
@@ -115,7 +115,7 @@ class TenantBackupService
         }
 
         if (! file_exists($ziel) || filesize($ziel) === 0) {
-            throw new \Exception('Backup-Datei wurde nicht korrekt erstellt');
+            throw new \Exception('Sicherungsdatei wurde nicht korrekt erstellt');
         }
 
         $metadata = $this->createBackupMetadata($ziel, $description);
@@ -325,7 +325,7 @@ class TenantBackupService
         $pfad = $this->sicherungsVerzeichnis() . DIRECTORY_SEPARATOR . $filename;
 
         if (! file_exists($pfad)) {
-            throw new \Exception("Backup-Datei nicht gefunden: {$filename}");
+            throw new \Exception("Sicherungsdatei nicht gefunden: {$filename}");
         }
 
         unlink($pfad);
@@ -352,7 +352,7 @@ class TenantBackupService
         $backupPath = $this->sicherungsVerzeichnis() . DIRECTORY_SEPARATOR . $filename;
 
         if (! file_exists($backupPath)) {
-            throw new \Exception("Backup-Datei nicht gefunden: {$filename}");
+            throw new \Exception("Sicherungsdatei nicht gefunden: {$filename}");
         }
         $this->validateBackupCompatibility($backupPath);
 
@@ -527,13 +527,13 @@ class TenantBackupService
 
         $metadata = json_decode((string) file_get_contents($metaPfad), true);
         if (! is_array($metadata)) {
-            throw new \Exception('Backup-Metadaten sind beschädigt oder unlesbar!');
+            throw new \Exception('Die Angaben zur Sicherung sind beschädigt oder unlesbar!');
         }
 
         if (isset($metadata['checksum']) && hash_file('sha256', $backupPath) !== $metadata['checksum']) {
             throw new \Exception(
-                "WARNUNG: Backup-Datei ist beschädigt oder wurde manipuliert!\n\n"
-                . 'Restore wurde aus Sicherheitsgründen abgebrochen.'
+                "WARNUNG: Die Sicherungsdatei ist beschädigt oder wurde manipuliert!\n\n"
+                . 'Das Wiederherstellen wurde aus Sicherheitsgründen abgebrochen.'
             );
         }
 
@@ -542,7 +542,7 @@ class TenantBackupService
         if ($imBackup > $aktuell) {
             throw new \Exception(
                 "FEHLER: Die Sicherung stammt aus einer neueren Programmversion.\n\n"
-                . 'Restore nicht möglich! Bitte aktualisieren Sie zuerst die Anwendung.'
+                . 'Wiederherstellen nicht möglich! Bitte aktualisieren Sie zuerst die Anwendung.'
             );
         }
     }
@@ -563,7 +563,7 @@ class TenantBackupService
         $ein = fopen($quelle, 'rb');
         $aus = gzopen($ziel, 'wb6');
         if ($ein === false || $aus === false) {
-            throw new \Exception('Backup-Datei konnte nicht geschrieben werden.');
+            throw new \Exception('Sicherungsdatei konnte nicht geschrieben werden.');
         }
         while (! feof($ein)) {
             gzwrite($aus, (string) fread($ein, 1 << 20));

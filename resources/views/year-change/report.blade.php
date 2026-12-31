@@ -77,7 +77,7 @@
                                     @if ($result === null)
                                         —
                                     @elseif ($step === 2)
-                                        Backup: {{ $result['filename'] ?? '?' }}
+                                        Sicherung: {{ $result['filename'] ?? '?' }}
                                     @elseif ($step === 3)
                                         {{ $result['frozen'] ?? 0 }} Schüler eingefroren,
                                         {{ $result['purged_old_carryovers'] ?? 0 }} Vor-Vorjahres-Einträge gelöscht
